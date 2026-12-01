@@ -77,6 +77,9 @@
                     <button type="button" id="btnSiteMode3D" class="btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary" style="font-size: 0.78rem;" onclick="activarModoSite('3d')">
                         <i class="bi bi-box me-1"></i> Vista 3D (Datacenter)
                     </button>
+                    <button type="button" id="btnSiteModeVR" class="btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary" style="font-size: 0.78rem; color: #e9d5ff !important;" onclick="iniciarModoVRSite()" title="Realidad Virtual (Exclusivo Visor Meta Quest / WebXR)">
+                        <i class="bi bi-headset-vr me-1" style="color: #c084fc;"></i> Vista VR
+                    </button>
                 </div>
                 <span class="text-secondary small d-none d-md-inline" id="siteModeHintText" style="font-size: 0.75rem;">Arrastra las orillas para escalar o el círculo superior para girar</span>
             </div>
@@ -724,6 +727,9 @@
                     <span class="badge bg-dark text-warning border border-warning border-opacity-50 px-2.5 py-1.5 rounded-pill font-monospace shadow-sm" style="font-size: 0.72rem; backdrop-filter: blur(8px);">
                         <i class="bi bi-controller me-1"></i> <strong>W/A/S/D</strong>: Moverse | <strong>Mouse</strong>: Vista cara | <strong>Q</strong>: Bajar | <strong>E/Espacio</strong>: Subir
                     </span>
+                    <button type="button" id="btnSite3DEntrarVR" class="btn btn-xs btn-dark text-white border rounded-pill px-2.5 py-1 fw-bold shadow-sm" onclick="iniciarModoVRSite()" title="Entrar a Realidad Virtual (Exclusivo Visor Meta Quest / WebXR)" style="border-color: rgba(168, 85, 247, 0.7) !important;">
+                        <i class="bi bi-headset-vr me-1" style="color: #c084fc;"></i> VR
+                    </button>
                     <button type="button" id="btnSite3DPointerLock" class="btn btn-xs btn-outline-warning rounded-pill px-2.5 py-1 font-monospace shadow-sm" onclick="togglePointerLockSite3D()" title="Bloquear cursor para mirar directamente con el mouse">
                         <i class="bi bi-mouse2 me-1"></i> Bloquear Mouse
                     </button>
@@ -732,10 +738,67 @@
                     </button>
                 </div>
 
+                <!-- OVERLAY DE INICIO DE SESIÓN VR EN SITE -->
+                <div id="siteVRLaunchOverlay" style="display: none; position: absolute; inset: 0; z-index: 50; background: rgba(4, 13, 26, 0.85); backdrop-filter: blur(8px); align-items: center; justify-content: center;">
+                    <div class="text-center p-4 rounded-4 border shadow-lg" style="max-width: 420px; background: rgba(15, 23, 42, 0.96); border-color: rgba(168, 85, 247, 0.6) !important;">
+                        <div class="mb-3" style="color: #c084fc;">
+                            <i class="bi bi-headset-vr" style="font-size: 3.2rem;"></i>
+                        </div>
+                        <h5 class="fw-bold text-white mb-2">Visor VR Detectado (Site)</h5>
+                        <p class="text-light small opacity-75 mb-4">
+                            Toca el botón de abajo desde tu visor <strong>Meta Quest / WebXR</strong> para recorrer el Site en Realidad Virtual.
+                        </p>
+                        <div class="d-flex justify-content-center gap-2">
+                            <button type="button" class="btn btn-lg fw-bold text-white rounded-3 px-4" onclick="activarSesionWebXRSite()" style="background: linear-gradient(135deg, #9333ea, #6366f1); border: none;">
+                                <i class="bi bi-headset-vr me-2"></i> Entrar a VR
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary rounded-3" onclick="document.getElementById('siteVRLaunchOverlay').style.display='none';">
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- CONTENEDOR THREE.JS WEBGL -->
                 <div id="siteCanvas3DContainer" class="w-100 h-100" style="min-height: 580px; width: 100%; height: 100%;"></div>
             </div>
 
+        </div>
+    </div>
+
+    <!-- MODAL: VISOR VR REQUERIDO PARA SITE (SOLO META QUEST / WEBXR) -->
+    <div class="modal fade" id="modalSiteVRNoCompatible" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content text-white border" style="background: #0a192e; border-color: rgba(168, 85, 247, 0.5) !important;">
+                <div class="modal-header border-secondary border-opacity-25">
+                    <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                        <i class="bi bi-headset-vr" style="color: #c084fc;"></i>
+                        <span>Visor de Realidad Virtual Requerido</span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.35);">
+                        <div class="fw-bold mb-1" style="color: #e9d5ff;">Acceso exclusivo para visor VR</div>
+                        <p class="small mb-0 text-light opacity-90" id="siteVRNoCompatibleMotivo">
+                            No se detectó un visor de Realidad Virtual compatible en este dispositivo/navegador.
+                        </p>
+                    </div>
+                    <p class="small text-secondary mb-2">
+                        El modo <strong>VR (Realidad Virtual)</strong> del Site solo puede utilizarse desde un visor compatible como:
+                    </p>
+                    <ul class="small text-light opacity-85 mb-3">
+                        <li><strong>Meta Quest 2 / Quest 3 / Quest Pro</strong> (desde el navegador integrado de Meta).</li>
+                        <li>Otros visores con soporte nativo <strong>WebXR</strong> (Pico, HTC Vive, PCVR conectado por Link/SteamVR) bajo conexión segura <strong>HTTPS</strong>.</li>
+                    </ul>
+                    <div class="small text-info">
+                        <i class="bi bi-info-circle me-1"></i> En esta computadora o celular puedes seguir utilizando la <strong>Vista 2D Plano</strong>, <strong>Vista 2D Racks</strong> o <strong>Vista 3D</strong>.
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary rounded-3" data-bs-dismiss="modal">Entendido</button>
+                </div>
+            </div>
         </div>
     </div>
 <?php endif; ?>
@@ -813,6 +876,7 @@ function activarModoSite(modo) {
     const btn2D = document.getElementById('btnSiteMode2D');
     const btnRacks = document.getElementById('btnSiteModeRacks');
     const btn3D = document.getElementById('btnSiteMode3D');
+    const btnVR = document.getElementById('btnSiteModeVR');
     const btnResetCam = document.getElementById('btnResetCamera3D');
     const btnLimpiar = document.getElementById('btnLimpiarPlano');
     const btnPdfGroup = document.getElementById('btnGroupExportarPDFSite');
@@ -849,6 +913,7 @@ function activarModoSite(modo) {
         if (btn2D) btn2D.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-dark bg-info shadow-sm';
         if (btnRacks) btnRacks.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
         if (btn3D) btn3D.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
+        if (btnVR) btnVR.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
 
         if (btnResetCam) btnResetCam.style.display = 'none';
         if (btnLimpiar) btnLimpiar.style.display = 'inline-block';
@@ -875,6 +940,7 @@ function activarModoSite(modo) {
         if (btn2D) btn2D.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
         if (btnRacks) btnRacks.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-dark bg-warning shadow-sm';
         if (btn3D) btn3D.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
+        if (btnVR) btnVR.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
 
         if (btnResetCam) btnResetCam.style.display = 'none';
         if (btnLimpiar) btnLimpiar.style.display = 'none';
@@ -913,6 +979,7 @@ function activarModoSite(modo) {
         if (btn2D) btn2D.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
         if (btnRacks) btnRacks.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
         if (btn3D) btn3D.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-dark bg-info shadow-sm';
+        if (btnVR) btnVR.className = 'btn btn-sm rounded-pill px-3 py-1 fw-bold text-secondary';
 
         if (btnResetCam) btnResetCam.style.display = 'inline-block';
         if (btnLimpiar) btnLimpiar.style.display = 'none';

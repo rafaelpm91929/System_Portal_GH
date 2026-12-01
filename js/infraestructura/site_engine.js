@@ -7,6 +7,17 @@ let siteCamera3D = null;
 let siteRenderer3D = null;
 let siteControls3D = null;
 let transformControls3D = null;
+let siteVRRig = null;
+let siteXRSessionActiva = null;
+let siteVRPrevCameraState = null;
+let siteVRAnimLoopStarted = false;
+let siteVRMenuGroup = null;
+let siteVRControllers = [];
+let siteVRMenuButtons = [];
+let siteVRPrevBtnPressed = {};
+let siteVRVistaAerea = false;
+let siteVRTeleportRing = null;
+const SITE_VR_ESCALA = 1.5; // Escala real del Site (~48x48u)
 let raycaster3D = null;
 let mouseVector3D = null;
 let selectedObject3D = null;
@@ -3474,6 +3485,12 @@ function initSite3DScene(targetContainerId) {
         siteRenderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
         siteRenderer3D.setSize(width, height);
         siteRenderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        if (siteRenderer3D.xr) {
+            siteRenderer3D.xr.enabled = true;
+            if (typeof siteRenderer3D.xr.setReferenceSpaceType === 'function') {
+                siteRenderer3D.xr.setReferenceSpaceType('local-floor');
+            }
+        }
 
         const overlay = container.querySelector('#site3DControlOverlay');
         container.innerHTML = '';
@@ -6541,14 +6558,272 @@ function onSiteWindowResize() {
     siteRenderer3D.setSize(width, height);
 }
 
-function animateSite3D() {
-    if (siteAnimFrameId) {
-        cancelAnimationFrame(siteAnimFrameId);
-        siteAnimFrameId = null;
+function crearBotonCanvasVRSite(texto, bgColor, borderColor) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 140;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(texto, canvas.width / 2, canvas.height / 2);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+    const geo = new THREE.PlaneGeometry(0.42, 0.12);
+    return new THREE.Mesh(geo, mat);
+}
+
+function crearMenuFlotanteVRSite() {
+    if (!siteVRRig) return;
+    if (siteVRMenuGroup) {
+        siteVRRig.remove(siteVRMenuGroup);
+        siteVRMenuGroup = null;
     }
-    siteAnimFrameId = requestAnimationFrame(animateSite3D);
-    actualizarMovimientoCamaraVideojuego();
-    if (siteControls3D && siteControls3D.enabled) siteControls3D.update();
+    siteVRMenuButtons = [];
+    siteVRMenuGroup = new THREE.Group();
+    siteVRMenuGroup.position.set(0, 0.42, -1.35);
+    siteVRMenuGroup.rotation.x = -0.35;
+
+    const btnSalir3D = crearBotonCanvasVRSite('Salir a Vista 3D', '#0f172a', '#38bdf8');
+    btnSalir3D.position.set(-0.69, 0, 0);
+    btnSalir3D.userData = { vrAction: 'salir_3d' };
+    siteVRMenuGroup.add(btnSalir3D);
+    siteVRMenuButtons.push(btnSalir3D);
+
+    const btnIr2D = crearBotonCanvasVRSite('Ir a 2D Plano', '#0f172a', '#a855f7');
+    btnIr2D.position.set(-0.23, 0, 0);
+    btnIr2D.userData = { vrAction: 'salir_2d' };
+    siteVRMenuGroup.add(btnIr2D);
+    siteVRMenuButtons.push(btnIr2D);
+
+    const btnRacks = crearBotonCanvasVRSite('Ir a 2D Racks', '#0f172a', '#10b981');
+    btnRacks.position.set(0.23, 0, 0);
+    btnRacks.userData = { vrAction: 'salir_racks' };
+    siteVRMenuGroup.add(btnRacks);
+    siteVRMenuButtons.push(btnRacks);
+
+    const btnAltura = crearBotonCanvasVRSite('Piso / Aérea (A)', '#0f172a', '#f59e0b');
+    btnAltura.position.set(0.69, 0, 0);
+    btnAltura.userData = { vrAction: 'toggle_altura' };
+    siteVRMenuGroup.add(btnAltura);
+    siteVRMenuButtons.push(btnAltura);
+
+    siteVRRig.add(siteVRMenuGroup);
+
+    siteVRControllers = [];
+    if (siteRenderer3D && siteRenderer3D.xr && typeof siteRenderer3D.xr.getController === 'function') {
+        for (let idx = 0; idx < 2; idx++) {
+            const ctrl = siteRenderer3D.xr.getController(idx);
+            if (ctrl) {
+                const lineGeo = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(0, 0, -20)
+                ]);
+                const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee });
+                ctrl.add(new THREE.Line(lineGeo, lineMat));
+                siteVRRig.add(ctrl);
+                siteVRControllers.push(ctrl);
+            }
+        }
+    }
+
+    if (siteVRTeleportRing && siteScene3D) {
+        siteScene3D.remove(siteVRTeleportRing);
+        siteVRTeleportRing = null;
+    }
+    if (siteScene3D) {
+        siteVRTeleportRing = new THREE.Group();
+        const outerGeo = new THREE.RingGeometry(0.45, 0.65, 32);
+        outerGeo.rotateX(-Math.PI / 2);
+        siteVRTeleportRing.add(new THREE.Mesh(outerGeo, new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide })));
+
+        const innerGeo = new THREE.CircleGeometry(0.25, 24);
+        innerGeo.rotateX(-Math.PI / 2);
+        siteVRTeleportRing.add(new THREE.Mesh(innerGeo, new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.7, side: THREE.DoubleSide })));
+
+        siteVRTeleportRing.visible = false;
+        siteScene3D.add(siteVRTeleportRing);
+    }
+}
+
+async function salirDeModoVRSite(destino = '3d') {
+    window._siteVRDestinoAlSalir = destino;
+    if (siteXRSessionActiva) {
+        try {
+            await siteXRSessionActiva.end();
+        } catch (e) {}
+    } else if (typeof activarModoSite === 'function') {
+        activarModoSite(destino);
+    }
+}
+
+function ejecutarAccionMenuVRSite(action) {
+    if (action === 'salir_3d') {
+        salirDeModoVRSite('3d');
+    } else if (action === 'salir_2d') {
+        salirDeModoVRSite('2d');
+    } else if (action === 'salir_racks') {
+        salirDeModoVRSite('racks');
+    } else if (action === 'toggle_altura' && siteVRRig) {
+        siteVRVistaAerea = !siteVRVistaAerea;
+        siteVRRig.position.y = siteVRVistaAerea ? 10 : 0;
+    }
+}
+
+function procesarControlesVRSite() {
+    if (!siteXRSessionActiva || !siteVRRig || !siteCamera3D) return;
+    const fuentes = siteXRSessionActiva.inputSources;
+    if (!fuentes || fuentes.length === 0) return;
+
+    const xrCam = (siteRenderer3D.xr && typeof siteRenderer3D.xr.getCamera === 'function')
+        ? siteRenderer3D.xr.getCamera(siteCamera3D)
+        : siteCamera3D;
+    const camFuente = (xrCam && xrCam.cameras && xrCam.cameras.length > 0) ? xrCam.cameras[0] : siteCamera3D;
+
+    const rotQuat = new THREE.Quaternion();
+    if (camFuente && camFuente.matrixWorld) {
+        rotQuat.setFromRotationMatrix(camFuente.matrixWorld);
+    }
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(rotQuat);
+    forward.y = 0;
+    if (forward.lengthSq() < 0.0001) {
+        forward.set(0, 0, -1).applyQuaternion(siteVRRig.quaternion);
+        forward.y = 0;
+    }
+    forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+    let botonApuntado = null;
+    let puntoTeletransporte = null;
+    const raycasterVR = new THREE.Raycaster();
+    const tempMatrix = new THREE.Matrix4();
+    const planoPisoVR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    if (siteVRMenuButtons.length > 0) {
+        siteVRMenuButtons.forEach(b => b.scale.set(1, 1, 1));
+    }
+
+    if (siteVRControllers.length > 0) {
+        for (let cIdx = 0; cIdx < siteVRControllers.length; cIdx++) {
+            const ctrl = siteVRControllers[cIdx];
+            if (!ctrl) continue;
+            ctrl.updateMatrixWorld(true);
+            tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+            raycasterVR.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+            raycasterVR.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+            if (siteVRMenuButtons.length > 0) {
+                const hits = raycasterVR.intersectObjects(siteVRMenuButtons, false);
+                if (hits.length > 0) {
+                    botonApuntado = hits[0].object;
+                    botonApuntado.scale.set(1.12, 1.12, 1.12);
+                    break;
+                }
+            }
+
+            if (!puntoTeletransporte) {
+                const hitPiso = new THREE.Vector3();
+                if (raycasterVR.ray.intersectPlane(planoPisoVR, hitPiso)) {
+                    const dist = hitPiso.distanceTo(siteVRRig.position);
+                    if (dist > 0.4 && dist < 80) {
+                        hitPiso.x = Math.max(-23.8, Math.min(23.8, hitPiso.x));
+                        hitPiso.z = Math.max(-23.8, Math.min(23.8, hitPiso.z));
+                        puntoTeletransporte = hitPiso;
+                    }
+                }
+            }
+        }
+    }
+
+    if (siteVRTeleportRing) {
+        if (puntoTeletransporte && !botonApuntado) {
+            siteVRTeleportRing.visible = true;
+            siteVRTeleportRing.position.set(puntoTeletransporte.x, 0.06, puntoTeletransporte.z);
+        } else {
+            siteVRTeleportRing.visible = false;
+        }
+    }
+
+    for (let i = 0; i < fuentes.length; i++) {
+        const src = fuentes[i];
+        const gp = src.gamepad;
+        if (!gp || !gp.axes) continue;
+
+        let ax = 0, ay = 0;
+        if (gp.axes.length >= 4) {
+            ax = Math.abs(gp.axes[2]) > Math.abs(gp.axes[0]) ? gp.axes[2] : gp.axes[0];
+            ay = Math.abs(gp.axes[3]) > Math.abs(gp.axes[1]) ? gp.axes[3] : gp.axes[1];
+        } else if (gp.axes.length >= 2) {
+            ax = gp.axes[0];
+            ay = gp.axes[1];
+        }
+        if (Math.abs(ax) < 0.15) ax = 0;
+        if (Math.abs(ay) < 0.15) ay = 0;
+
+        const triggerPressed = !!(gp.buttons && gp.buttons[0] && gp.buttons[0].pressed);
+        const boost = triggerPressed ? 2.2 : 1.0;
+
+        const trigKey = src.handedness + '_trig';
+        if (triggerPressed && !siteVRPrevBtnPressed[trigKey]) {
+            if (botonApuntado && botonApuntado.userData.vrAction) {
+                ejecutarAccionMenuVRSite(botonApuntado.userData.vrAction);
+            } else if (puntoTeletransporte) {
+                siteVRRig.position.x = puntoTeletransporte.x;
+                siteVRRig.position.z = puntoTeletransporte.z;
+            }
+        }
+        siteVRPrevBtnPressed[trigKey] = triggerPressed;
+
+        const btnA = !!(gp.buttons && gp.buttons[4] && gp.buttons[4].pressed);
+        const keyA = src.handedness + '_A';
+        if (btnA && !siteVRPrevBtnPressed[keyA]) {
+            ejecutarAccionMenuVRSite('toggle_altura');
+        }
+        siteVRPrevBtnPressed[keyA] = btnA;
+
+        const btnB = !!(gp.buttons && gp.buttons[5] && gp.buttons[5].pressed);
+        const keyB = src.handedness + '_B';
+        if (btnB && !siteVRPrevBtnPressed[keyB]) {
+            ejecutarAccionMenuVRSite('salir_3d');
+        }
+        siteVRPrevBtnPressed[keyB] = btnB;
+
+        if (src.handedness === 'left') {
+            const vel = 0.25 * boost;
+            if (ay !== 0) siteVRRig.position.addScaledVector(forward, -ay * vel);
+            if (ax !== 0) siteVRRig.position.addScaledVector(right, ax * vel);
+        } else if (src.handedness === 'right') {
+            if (ax !== 0) siteVRRig.rotation.y -= ax * 0.035;
+            if (ay !== 0) siteVRRig.position.y = Math.max(0, Math.min(20, siteVRRig.position.y - ay * 0.15 * boost));
+        } else {
+            const vel = 0.25 * boost;
+            if (ay !== 0) siteVRRig.position.addScaledVector(forward, -ay * vel);
+            if (ax !== 0) siteVRRig.rotation.y -= ax * 0.035;
+        }
+
+        siteVRRig.position.x = Math.max(-23.8, Math.min(23.8, siteVRRig.position.x));
+        siteVRRig.position.z = Math.max(-23.8, Math.min(23.8, siteVRRig.position.z));
+    }
+}
+
+function renderSiteFrame3D() {
+    const enVR = !!(siteRenderer3D && siteRenderer3D.xr && siteRenderer3D.xr.isPresenting);
+    if (enVR) {
+        procesarControlesVRSite();
+    } else {
+        actualizarMovimientoCamaraVideojuego();
+        if (siteControls3D && siteControls3D.enabled) siteControls3D.update();
+    }
 
     // ANIMACIÓN EN TIEMPO REAL DE LEDS DE TRÁFICO TIPO VIDEOJUEGO
     if (animated3DLeds && animated3DLeds.length > 0) {
@@ -6566,6 +6841,189 @@ function animateSite3D() {
 
     if (siteRenderer3D && siteScene3D && siteCamera3D) {
         siteRenderer3D.render(siteScene3D, siteCamera3D);
+    }
+}
+
+function animateSite3D() {
+    if (siteVRAnimLoopStarted) return;
+    if (siteRenderer3D && typeof siteRenderer3D.setAnimationLoop === 'function') {
+        siteVRAnimLoopStarted = true;
+        siteRenderer3D.setAnimationLoop(renderSiteFrame3D);
+    } else {
+        if (siteAnimFrameId) {
+            cancelAnimationFrame(siteAnimFrameId);
+            siteAnimFrameId = null;
+        }
+        siteAnimFrameId = requestAnimationFrame(animateSite3D);
+        renderSiteFrame3D();
+    }
+}
+
+async function verificarSoporteWebXRSite() {
+    if (!window.isSecureContext) {
+        return {
+            supported: false,
+            reason: 'WebXR requiere una conexión segura (HTTPS). Abre el portal mediante HTTPS desde tu visor Meta Quest.'
+        };
+    }
+    if (!('xr' in navigator) || !navigator.xr || typeof navigator.xr.isSessionSupported !== 'function') {
+        return {
+            supported: false,
+            reason: 'Este navegador no tiene soporte WebXR ni un visor de Realidad Virtual conectado (ej. Meta Quest Browser).'
+        };
+    }
+    try {
+        const ok = await navigator.xr.isSessionSupported('immersive-vr');
+        if (!ok) {
+            return {
+                supported: false,
+                reason: 'No se detectó ningún visor de Realidad Virtual (Meta Quest, Pico o visor PCVR) activo en este dispositivo.'
+            };
+        }
+        return { supported: true };
+    } catch (err) {
+        return {
+            supported: false,
+            reason: 'No fue posible inicializar WebXR en este dispositivo (' + (err && err.message ? err.message : 'sin visor VR') + ').'
+        };
+    }
+}
+
+function mostrarAvisoVRSiteNoCompatible(motivo) {
+    const elMotivo = document.getElementById('siteVRNoCompatibleMotivo');
+    if (elMotivo && motivo) {
+        elMotivo.textContent = motivo;
+    }
+    const modalEl = document.getElementById('modalSiteVRNoCompatible');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    } else {
+        alert(motivo || 'Modo VR exclusivo para visores Meta Quest / WebXR.');
+    }
+}
+
+async function iniciarModoVRSite() {
+    const check = await verificarSoporteWebXRSite();
+    if (!check.supported) {
+        mostrarAvisoVRSiteNoCompatible(check.reason);
+        return false;
+    }
+
+    if (typeof modoSiteActual === 'undefined' || modoSiteActual !== '3d') {
+        if (typeof activarModoSite === 'function') {
+            activarModoSite('3d');
+        }
+    }
+
+    setTimeout(async () => {
+        const iniciado = await activarSesionWebXRSite(true);
+        if (!iniciado) {
+            const overlay = document.getElementById('siteVRLaunchOverlay');
+            if (overlay) overlay.style.display = 'flex';
+        }
+    }, 120);
+    return true;
+}
+
+async function activarSesionWebXRSite(silenciosoEnGesto = false) {
+    if (siteXRSessionActiva) {
+        try { await siteXRSessionActiva.end(); } catch (e) {}
+        return true;
+    }
+
+    const check = await verificarSoporteWebXRSite();
+    if (!check.supported) {
+        mostrarAvisoVRSiteNoCompatible(check.reason);
+        return false;
+    }
+
+    if (!siteScene3D || !siteRenderer3D) {
+        if (typeof inicializarOActualizarSite3D === 'function') {
+            inicializarOActualizarSite3D();
+        } else {
+            initSite3DScene('siteCanvas3DContainer');
+        }
+    }
+    if (!siteRenderer3D || !siteScene3D || !siteCamera3D) return false;
+
+    try {
+        const session = await navigator.xr.requestSession('immersive-vr', {
+            optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+        });
+
+        const overlay = document.getElementById('siteVRLaunchOverlay');
+        if (overlay) overlay.style.display = 'none';
+
+        siteXRSessionActiva = session;
+
+        siteVRPrevCameraState = {
+            position: siteCamera3D.position.clone(),
+            quaternion: siteCamera3D.quaternion.clone(),
+            target: siteControls3D ? siteControls3D.target.clone() : null,
+            controlsEnabled: siteControls3D ? siteControls3D.enabled : false
+        };
+
+        if (siteControls3D) siteControls3D.enabled = false;
+
+        siteVRRig = new THREE.Group();
+        siteVRRig.position.set(0, 0, 12);
+        siteVRRig.scale.set(SITE_VR_ESCALA, SITE_VR_ESCALA, SITE_VR_ESCALA);
+        siteVRVistaAerea = false;
+        siteVRPrevBtnPressed = {};
+
+        siteCamera3D.position.set(0, 0, 0);
+        siteCamera3D.rotation.set(0, 0, 0);
+        siteVRRig.add(siteCamera3D);
+        siteScene3D.add(siteVRRig);
+        crearMenuFlotanteVRSite();
+
+        if (typeof siteRenderer3D.xr.setReferenceSpaceType === 'function') {
+            siteRenderer3D.xr.setReferenceSpaceType('local-floor');
+        }
+        await siteRenderer3D.xr.setSession(session);
+
+        session.addEventListener('end', () => {
+            siteXRSessionActiva = null;
+            siteVRMenuButtons = [];
+            siteVRControllers = [];
+            siteVRMenuGroup = null;
+            siteVRPrevBtnPressed = {};
+            if (siteVRTeleportRing && siteScene3D) {
+                siteScene3D.remove(siteVRTeleportRing);
+                siteVRTeleportRing = null;
+            }
+            if (siteVRRig) {
+                if (siteCamera3D && siteVRRig.children.includes(siteCamera3D)) {
+                    siteVRRig.remove(siteCamera3D);
+                    siteScene3D.add(siteCamera3D);
+                }
+                siteScene3D.remove(siteVRRig);
+                siteVRRig = null;
+            }
+            if (siteVRPrevCameraState && siteCamera3D) {
+                siteCamera3D.position.copy(siteVRPrevCameraState.position);
+                siteCamera3D.quaternion.copy(siteVRPrevCameraState.quaternion);
+                if (siteControls3D) {
+                    if (siteVRPrevCameraState.target) siteControls3D.target.copy(siteVRPrevCameraState.target);
+                    siteControls3D.enabled = siteVRPrevCameraState.controlsEnabled;
+                    siteControls3D.update();
+                }
+            }
+            siteVRPrevCameraState = null;
+
+            const destino = window._siteVRDestinoAlSalir;
+            window._siteVRDestinoAlSalir = null;
+            if ((destino === '2d' || destino === 'racks') && typeof activarModoSite === 'function') {
+                activarModoSite(destino);
+            }
+        });
+
+        return true;
+    } catch (err) {
+        if (!silenciosoEnGesto) {
+            mostrarAvisoVRSiteNoCompatible('No se pudo iniciar la sesión VR: ' + (err && err.message ? err.message : 'verifica los permisos del visor.'));
+        }
+        return false;
     }
 }
 
