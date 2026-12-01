@@ -60,7 +60,7 @@
 
                         <div class="row g-3">
                             <!-- BOTÓN 1: VER PLANO 2D -->
-                            <div class="col-md-4">
+                            <div class="col-md-6 col-xl-3">
                                 <button type="button" class="btn btn-outline-primary btn-hero-diagrama w-100 p-3 rounded-4 text-center d-flex flex-column align-items-center justify-content-center h-100 border-2" onclick="abrirDiagramaModo(<?php echo $pItem['id']; ?>, '2d')" style="background: linear-gradient(145deg, rgba(14, 165, 233, 0.12), rgba(15, 23, 42, 0.8)); min-height: 150px; transition: all 0.25s ease;">
                                     <div class="mb-2 text-info"><i class="bi bi-aspect-ratio fs-2"></i></div>
                                     <h5 class="fw-bold text-white mb-1">VER PLANO 2D</h5>
@@ -69,7 +69,7 @@
                             </div>
 
                             <!-- BOTÓN 2: VER PLANO EN 3D -->
-                            <div class="col-md-4">
+                            <div class="col-md-6 col-xl-3">
                                 <button type="button" class="btn btn-outline-info btn-hero-diagrama w-100 p-3 rounded-4 text-center d-flex flex-column align-items-center justify-content-center h-100 border-2" onclick="abrirDiagramaModo(<?php echo $pItem['id']; ?>, '3d')" style="background: linear-gradient(145deg, rgba(6, 182, 212, 0.12), rgba(15, 23, 42, 0.8)); min-height: 150px; transition: all 0.25s ease;">
                                     <div class="mb-2 text-info"><i class="bi bi-box-seam-fill fs-2"></i></div>
                                     <h5 class="fw-bold text-white mb-1">VER PLANO EN 3D</h5>
@@ -77,8 +77,17 @@
                                 </button>
                             </div>
 
-                            <!-- BOTÓN 3: CONFIGURACIÓN -->
-                            <div class="col-md-4">
+                            <!-- BOTÓN 3: REALIDAD VIRTUAL (VR) -->
+                            <div class="col-md-6 col-xl-3">
+                                <button type="button" class="btn btn-outline-light btn-hero-diagrama w-100 p-3 rounded-4 text-center d-flex flex-column align-items-center justify-content-center h-100 border-2" onclick="abrirDiagramaModo(<?php echo $pItem['id']; ?>, 'vr')" style="background: linear-gradient(145deg, rgba(168, 85, 247, 0.16), rgba(15, 23, 42, 0.85)); border-color: rgba(168, 85, 247, 0.55); min-height: 150px; transition: all 0.25s ease;">
+                                    <div class="mb-2" style="color: #c084fc;"><i class="bi bi-headset-vr fs-2"></i></div>
+                                    <h5 class="fw-bold text-white mb-1">MODO VR (VISOR)</h5>
+                                    <p class="text-light small mb-0 opacity-75" style="font-size: 0.78rem;">Realidad Virtual exclusiva para visores Meta Quest o compatibles WebXR.</p>
+                                </button>
+                            </div>
+
+                            <!-- BOTÓN 4: CONFIGURACIÓN -->
+                            <div class="col-md-6 col-xl-3">
                                 <button type="button" class="btn btn-outline-warning btn-hero-diagrama w-100 p-3 rounded-4 text-center d-flex flex-column align-items-center justify-content-center h-100 border-2" onclick="abrirDiagramaModo(<?php echo $pItem['id']; ?>, 'configurar')" style="background: linear-gradient(145deg, rgba(245, 158, 11, 0.12), rgba(15, 23, 42, 0.8)); min-height: 150px; transition: all 0.25s ease;">
                                     <span class="fs-2 mb-2">⚙️</span>
                                     <h5 class="fw-bold text-warning mb-1">CONFIGURACIÓN</h5>
@@ -93,7 +102,7 @@
     </div>
 
     <!-- SECCIÓN DE TRABAJO DEL PLANO (OCULTA POR DEFECTO EN INICIO) -->
-    <div id="seccionWorkspacePlano" style="<?php echo (isset($_GET['modo']) && in_array($_GET['modo'], ['2d','3d','configurar'])) ? 'display: block;' : 'display: none;'; ?>">
+    <div id="seccionWorkspacePlano" style="<?php echo (isset($_GET['modo']) && in_array($_GET['modo'], ['2d','3d','vr','configurar'])) ? 'display: block;' : 'display: none;'; ?>">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <button type="button" class="btn btn-outline-light btn-sm rounded-3 fw-bold" onclick="activarModoNavegacion('inicio')">
                 <i class="bi bi-arrow-left me-1"></i> ⬅️ Volver a Lista de Planos
@@ -643,8 +652,11 @@
                                      <button type="button" id="btnVista2D" class="btn btn-primary active text-white fw-bold rounded-start-3" onclick="alternarSubVistaConfig('2d')" title="Vista 2D Esquemática">
                                          <i class="bi bi-aspect-ratio me-1"></i> Vista 2D
                                      </button>
-                                     <button type="button" id="btnVista3D" class="btn btn-outline-info text-white fw-bold rounded-end-3" onclick="alternarSubVistaConfig('3d')" title="Vista 3D Tridimensional">
+                                     <button type="button" id="btnVista3D" class="btn btn-outline-info text-white fw-bold" onclick="alternarSubVistaConfig('3d')" title="Vista 3D Tridimensional">
                                          <i class="bi bi-box-seam-fill me-1"></i> Vista 3D
+                                     </button>
+                                     <button type="button" id="btnVistaVR" class="btn btn-outline-light text-white fw-bold rounded-end-3" onclick="iniciarModoVR()" title="Realidad Virtual (Exclusivo Visor Meta Quest / WebXR)" style="border-color: rgba(168, 85, 247, 0.7); color: #e9d5ff !important;">
+                                         <i class="bi bi-headset-vr me-1" style="color: #c084fc;"></i> Vista VR
                                      </button>
                                  </div>
 
@@ -776,6 +788,9 @@
                              <!-- Contenedor 3D WebGL (Three.js) -->
                              <div id="canvas3DContainer" style="display: none; position: absolute; top:0; left:0; width: 100%; height: 100%; min-height: 650px; z-index: 50; background: #f8fafc;">
                                  <div id="canvas3DOverlayControls" style="position: absolute; top: 16px; right: 16px; z-index: 100; display: flex; gap: 8px;">
+                                     <button type="button" id="btnEntrarVR3D" class="btn btn-dark btn-sm rounded-3 shadow border text-white opacity-75 hover-opacity-100" onclick="iniciarModoVR()" title="Entrar a Realidad Virtual (Exclusivo Visor Meta / WebXR)" style="border-color: rgba(168, 85, 247, 0.7) !important;">
+                                         <i class="bi bi-headset-vr" style="color: #c084fc;"></i> <span class="d-none d-sm-inline ms-1 fw-bold" style="font-size: 0.75rem;">VR</span>
+                                     </button>
                                      <button type="button" class="btn btn-dark btn-sm rounded-3 shadow border border-secondary text-white opacity-75 hover-opacity-100" onclick="alternarModoRecorrido3D()" title="Caminar Adentro / Vista Aérea (WASD + Flechas)">
                                          <i class="bi bi-person-walking text-warning" id="iconOverlayWalk"></i>
                                      </button>
@@ -785,6 +800,27 @@
                                      <button type="button" class="btn btn-dark btn-sm rounded-3 shadow border border-secondary text-white opacity-75 hover-opacity-100" onclick="alternarPantallaCompleta3D()" title="Pantalla Completa / Salir (F11 o ESC)">
                                          <i class="bi bi-arrows-fullscreen text-info" id="iconOverlayFS"></i>
                                      </button>
+                                 </div>
+
+                                 <!-- OVERLAY DE INICIO DE SESIÓN VR (PARA VISORES META QUEST / WEBXR) -->
+                                 <div id="vrLaunchOverlay" style="display: none; position: absolute; inset: 0; z-index: 160; background: rgba(4, 13, 26, 0.85); backdrop-filter: blur(8px); align-items: center; justify-content: center;">
+                                     <div class="text-center p-4 rounded-4 border shadow-lg" style="max-width: 420px; background: rgba(15, 23, 42, 0.96); border-color: rgba(168, 85, 247, 0.6) !important;">
+                                         <div class="mb-3" style="color: #c084fc;">
+                                             <i class="bi bi-headset-vr" style="font-size: 3.2rem;"></i>
+                                         </div>
+                                         <h5 class="fw-bold text-white mb-2">Visor VR Detectado</h5>
+                                         <p class="text-light small opacity-75 mb-4">
+                                             Toca el botón de abajo desde tu visor <strong>Meta Quest / WebXR</strong> para iniciar el recorrido inmersivo en Realidad Virtual.
+                                         </p>
+                                         <div class="d-flex justify-content-center gap-2">
+                                             <button type="button" class="btn btn-lg fw-bold text-white rounded-3 px-4" onclick="activarSesionWebXR()" style="background: linear-gradient(135deg, #9333ea, #6366f1); border: none;">
+                                                 <i class="bi bi-headset-vr me-2"></i> Entrar a VR
+                                             </button>
+                                             <button type="button" class="btn btn-outline-secondary rounded-3" onclick="document.getElementById('vrLaunchOverlay').style.display='none';">
+                                                 Cancelar
+                                             </button>
+                                         </div>
+                                     </div>
                                  </div>
 
                                  <!-- HUD DE NAVEGACIÓN TIPO VIDEOJUEGO / STREET VIEW -->
@@ -881,4 +917,40 @@
 
         <?php endif; ?>
     </div> <!-- Fin #seccionWorkspacePlano -->
+
+    <!-- MODAL: VISOR VR REQUERIDO (SOLO META QUEST / WEBXR) -->
+    <div class="modal fade" id="modalVRNoCompatible" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content text-white border" style="background: #0a192e; border-color: rgba(168, 85, 247, 0.5) !important;">
+                <div class="modal-header border-secondary border-opacity-25">
+                    <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                        <i class="bi bi-headset-vr" style="color: #c084fc;"></i>
+                        <span>Visor de Realidad Virtual Requerido</span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.35);">
+                        <div class="fw-bold mb-1" style="color: #e9d5ff;">Acceso exclusivo para visor VR</div>
+                        <p class="small mb-0 text-light opacity-90" id="vrNoCompatibleMotivo">
+                            No se detectó un visor de Realidad Virtual compatible en este dispositivo/navegador.
+                        </p>
+                    </div>
+                    <p class="small text-secondary mb-2">
+                        El modo <strong>VR (Realidad Virtual)</strong> solo puede utilizarse desde un visor compatible como:
+                    </p>
+                    <ul class="small text-light opacity-85 mb-3">
+                        <li><strong>Meta Quest 2 / Quest 3 / Quest Pro</strong> (desde el navegador integrado de Meta).</li>
+                        <li>Otros visores con soporte nativo <strong>WebXR</strong> (Pico, HTC Vive, PCVR conectado por Link/SteamVR) bajo conexión segura <strong>HTTPS</strong>.</li>
+                    </ul>
+                    <div class="small text-info">
+                        <i class="bi bi-info-circle me-1"></i> En esta computadora o celular puedes seguir utilizando la <strong>Vista 2D</strong> o <strong>Vista 3D</strong>.
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary rounded-3" data-bs-dismiss="modal">Entendido</button>
+                </div>
+            </div>
+        </div>
+    </div>
 <?php endif; ?>

@@ -62,6 +62,11 @@ let modoPlanoActual = '2d';
     let is3DInitialized = false;
     let fondo3DOscuro = false;
     let floorMesh = null;
+    let vrRig = null;
+    let xrSessionActiva = null;
+    let vrPrevCameraState = null;
+    let vrAnimLoopStarted = false;
+    const VR_ESCALA_METROS = 18; // 1 metro real = 18 unidades de escena (altura ojos ~1.6m -> ~29u dentro de muros de 45u)
 
     function alternarFondo3D() {
         fondo3DOscuro = !fondo3DOscuro;
@@ -673,6 +678,11 @@ let modoPlanoActual = '2d';
             return;
         }
 
+        if (modo === 'vr') {
+            iniciarModoVR(true);
+            return;
+        }
+
         if (pantallaInicio) pantallaInicio.style.display = 'none';
         if (seccionWorkspace) seccionWorkspace.style.display = 'block';
 
@@ -830,12 +840,18 @@ let modoPlanoActual = '2d';
         camera3D = new THREE.PerspectiveCamera(45, width / height, 1, 10000);
         camera3D.position.set(centroInicial.x, 1100, centroInicial.y + 700);
 
-        // 3. Renderer WebGL
+        // 3. Renderer WebGL + Soporte WebXR (Meta Quest / Visores VR)
         renderer3D = new THREE.WebGLRenderer({ antialias: true });
         renderer3D.setSize(width, height);
         renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer3D.shadowMap.enabled = true;
         renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
+        if (renderer3D.xr) {
+            renderer3D.xr.enabled = true;
+            if (typeof renderer3D.xr.setReferenceSpaceType === 'function') {
+                renderer3D.xr.setReferenceSpaceType('local-floor');
+            }
+        }
 
         const existingCanvases = container.querySelectorAll('canvas');
         existingCanvases.forEach(c => c.remove());
@@ -1028,14 +1044,64 @@ let modoPlanoActual = '2d';
         renderer3D.setSize(w, h);
     }
 
-    function animarEscena3D() {
-        if (animFrameId3D) {
-            cancelAnimationFrame(animFrameId3D);
-            animFrameId3D = null;
-        }
-        animFrameId3D = requestAnimationFrame(animarEscena3D);
+    function procesarControlesVR() {
+        if (!xrSessionActiva || !vrRig || !camera3D) return;
+        const fuentes = xrSessionActiva.inputSources;
+        if (!fuentes || fuentes.length === 0) return;
 
-        if (modoPlanoActual === '3d' && camera3D) {
+        const xrCam = (renderer3D.xr && typeof renderer3D.xr.getCamera === 'function')
+            ? renderer3D.xr.getCamera(camera3D)
+            : camera3D;
+
+        const forward = new THREE.Vector3();
+        xrCam.getWorldDirection(forward);
+        forward.y = 0;
+        if (forward.lengthSq() > 0.0001) forward.normalize();
+
+        const right = new THREE.Vector3();
+        right.crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+        for (let i = 0; i < fuentes.length; i++) {
+            const src = fuentes[i];
+            const gp = src.gamepad;
+            if (!gp || !gp.axes || gp.axes.length < 4) continue;
+
+            const axisX = Math.abs(gp.axes[2]) > 0.18 ? gp.axes[2] : 0;
+            const axisY = Math.abs(gp.axes[3]) > 0.18 ? gp.axes[3] : 0;
+            const boost = (gp.buttons && gp.buttons[0] && gp.buttons[0].pressed) ? 2.0 : 1.0;
+
+            if (src.handedness === 'left') {
+                // Stick izquierdo: caminar en la dirección de la mirada
+                const vel = 2.4 * boost;
+                if (axisY !== 0) {
+                    vrRig.position.addScaledVector(forward, -axisY * vel);
+                }
+                if (axisX !== 0) {
+                    vrRig.position.addScaledVector(right, axisX * vel);
+                }
+            } else if (src.handedness === 'right') {
+                // Stick derecho: girar suavemente y subir/bajar altura
+                if (axisX !== 0) {
+                    vrRig.rotation.y -= axisX * 0.035;
+                }
+                if (axisY !== 0) {
+                    vrRig.position.y = Math.max(0, vrRig.position.y - axisY * 1.5);
+                }
+            } else {
+                // Controlador sin handedness definido: permitir caminar
+                const vel = 2.4 * boost;
+                if (axisY !== 0) vrRig.position.addScaledVector(forward, -axisY * vel);
+                if (axisX !== 0) vrRig.position.addScaledVector(right, axisX * vel);
+            }
+        }
+    }
+
+    function renderFrameEscena3D() {
+        const enVR = !!(renderer3D && renderer3D.xr && renderer3D.xr.isPresenting);
+
+        if (enVR) {
+            procesarControlesVR();
+        } else if (modoPlanoActual === '3d' && camera3D) {
             const speed = (keysPressed3D['shift'] || keysPressed3D['shiftleft'] || keysPressed3D['shiftright']) ? 12 : 5;
             const dir = new THREE.Vector3();
             camera3D.getWorldDirection(dir);
@@ -1082,9 +1148,182 @@ let modoPlanoActual = '2d';
             }
         }
 
-        if (controls3D) controls3D.update();
+        if (!enVR && controls3D) controls3D.update();
         if (renderer3D && scene3D && camera3D) {
             renderer3D.render(scene3D, camera3D);
+        }
+    }
+
+    function animarEscena3D() {
+        if (vrAnimLoopStarted) return;
+        if (renderer3D && typeof renderer3D.setAnimationLoop === 'function') {
+            vrAnimLoopStarted = true;
+            renderer3D.setAnimationLoop(renderFrameEscena3D);
+        } else {
+            if (animFrameId3D) {
+                cancelAnimationFrame(animFrameId3D);
+                animFrameId3D = null;
+            }
+            animFrameId3D = requestAnimationFrame(animarEscena3D);
+            renderFrameEscena3D();
+        }
+    }
+
+    async function verificarSoporteWebXR() {
+        if (!window.isSecureContext) {
+            return {
+                supported: false,
+                reason: 'WebXR requiere una conexión segura (HTTPS). Abre el portal mediante HTTPS desde tu visor Meta Quest.'
+            };
+        }
+        if (!('xr' in navigator) || !navigator.xr || typeof navigator.xr.isSessionSupported !== 'function') {
+            return {
+                supported: false,
+                reason: 'Este navegador no tiene soporte WebXR ni un visor de Realidad Virtual conectado (ej. Meta Quest Browser).'
+            };
+        }
+        try {
+            const ok = await navigator.xr.isSessionSupported('immersive-vr');
+            if (!ok) {
+                return {
+                    supported: false,
+                    reason: 'No se detectó ningún visor de Realidad Virtual (Meta Quest, Pico o visor PCVR) activo en este dispositivo.'
+                };
+            }
+            return { supported: true };
+        } catch (err) {
+            return {
+                supported: false,
+                reason: 'No fue posible inicializar WebXR en este dispositivo (' + (err && err.message ? err.message : 'sin visor VR') + ').'
+            };
+        }
+    }
+
+    function mostrarAvisoVRNoCompatible(motivo) {
+        const elMotivo = document.getElementById('vrNoCompatibleMotivo');
+        if (elMotivo && motivo) {
+            elMotivo.textContent = motivo;
+        }
+        const modalEl = document.getElementById('modalVRNoCompatible');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            const m = bootstrap.Modal.getOrCreateInstance(modalEl);
+            m.show();
+        } else {
+            alert(motivo || 'Modo VR exclusivo para visores Meta Quest / WebXR.');
+        }
+    }
+
+    async function iniciarModoVR(desdeNavegacion = false) {
+        const check = await verificarSoporteWebXR();
+        if (!check.supported) {
+            if (desdeNavegacion) {
+                activarModoNavegacion('inicio');
+            }
+            mostrarAvisoVRNoCompatible(check.reason);
+            return false;
+        }
+
+        // Asegurar que el workspace y la escena 3D estén listos
+        if (modoNavegacionActual !== '3d' && modoNavegacionActual !== 'configurar') {
+            activarModoNavegacion('3d');
+        } else if (modoPlanoActual !== '3d') {
+            alternarModoPlano('3d');
+        }
+
+        // Intentar iniciar sesión inmersiva; si el navegador exige gesto directo, mostrar overlay
+        const iniciado = await activarSesionWebXR(true);
+        if (!iniciado) {
+            const overlay = document.getElementById('vrLaunchOverlay');
+            if (overlay) overlay.style.display = 'flex';
+        }
+        return true;
+    }
+
+    async function activarSesionWebXR(silenciosoEnGesto = false) {
+        if (xrSessionActiva) {
+            try { await xrSessionActiva.end(); } catch (e) {}
+            return true;
+        }
+
+        const check = await verificarSoporteWebXR();
+        if (!check.supported) {
+            mostrarAvisoVRNoCompatible(check.reason);
+            return false;
+        }
+
+        if (!is3DInitialized) {
+            inicializarEscena3D();
+        }
+        if (!renderer3D || !scene3D || !camera3D) return false;
+
+        try {
+            const session = await navigator.xr.requestSession('immersive-vr', {
+                optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+            });
+
+            const overlay = document.getElementById('vrLaunchOverlay');
+            if (overlay) overlay.style.display = 'none';
+
+            xrSessionActiva = session;
+
+            // Guardar estado actual de cámara para restaurar al salir de VR
+            vrPrevCameraState = {
+                position: camera3D.position.clone(),
+                quaternion: camera3D.quaternion.clone(),
+                target: controls3D ? controls3D.target.clone() : null,
+                controlsEnabled: controls3D ? controls3D.enabled : true
+            };
+
+            if (controls3D) controls3D.enabled = false;
+
+            const centro = controls3D && controls3D.target ? controls3D.target.clone() : obtenerCentroVista2D();
+            const posX = (typeof centro.x === 'number') ? centro.x : 1200;
+            const posZ = (typeof centro.z === 'number') ? centro.z : ((typeof centro.y === 'number') ? centro.y : 900);
+
+            vrRig = new THREE.Group();
+            vrRig.position.set(posX, 0, posZ);
+            vrRig.scale.set(VR_ESCALA_METROS, VR_ESCALA_METROS, VR_ESCALA_METROS);
+
+            camera3D.position.set(0, 0, 0);
+            camera3D.rotation.set(0, 0, 0);
+            vrRig.add(camera3D);
+            scene3D.add(vrRig);
+
+            if (typeof renderer3D.xr.setReferenceSpaceType === 'function') {
+                renderer3D.xr.setReferenceSpaceType('local-floor');
+            }
+            await renderer3D.xr.setSession(session);
+
+            session.addEventListener('end', () => {
+                xrSessionActiva = null;
+                if (vrRig) {
+                    if (camera3D && vrRig.children.includes(camera3D)) {
+                        vrRig.remove(camera3D);
+                        scene3D.add(camera3D);
+                    }
+                    scene3D.remove(vrRig);
+                    vrRig = null;
+                }
+                if (vrPrevCameraState && camera3D) {
+                    camera3D.position.copy(vrPrevCameraState.position);
+                    camera3D.quaternion.copy(vrPrevCameraState.quaternion);
+                    if (controls3D) {
+                        if (vrPrevCameraState.target) controls3D.target.copy(vrPrevCameraState.target);
+                        controls3D.enabled = vrPrevCameraState.controlsEnabled;
+                        controls3D.update();
+                    }
+                } else if (controls3D) {
+                    controls3D.enabled = true;
+                }
+                vrPrevCameraState = null;
+            });
+
+            return true;
+        } catch (err) {
+            if (!silenciosoEnGesto) {
+                mostrarAvisoVRNoCompatible('No se pudo iniciar la sesión VR: ' + (err && err.message ? err.message : 'verifica los permisos del visor.'));
+            }
+            return false;
         }
     }
 
