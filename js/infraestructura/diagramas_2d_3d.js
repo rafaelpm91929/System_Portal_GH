@@ -71,6 +71,7 @@ let modoPlanoActual = '2d';
     let vrMenuButtons = [];
     let vrPrevBtnPressed = {};
     let vrVistaAerea = false;
+    let vrTeleportRing = null;
     const VR_ESCALA_METROS = 18; // 1 metro real = 18 unidades de escena (altura ojos ~1.6m -> ~29u dentro de muros de 45u)
 
     function alternarFondo3D() {
@@ -1120,15 +1121,36 @@ let modoPlanoActual = '2d';
                 if (ctrl) {
                     const lineGeo = new THREE.BufferGeometry().setFromPoints([
                         new THREE.Vector3(0, 0, 0),
-                        new THREE.Vector3(0, 0, -3)
+                        new THREE.Vector3(0, 0, -25)
                     ]);
-                    const lineMat = new THREE.LineBasicMaterial({ color: 0xc084fc });
+                    const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee });
                     const rayLine = new THREE.Line(lineGeo, lineMat);
                     ctrl.add(rayLine);
                     vrRig.add(ctrl);
                     vrControllers.push(ctrl);
                 }
             }
+        }
+
+        // Anillo marcador de teletransporte en el piso
+        if (vrTeleportRing && scene3D) {
+            scene3D.remove(vrTeleportRing);
+            vrTeleportRing = null;
+        }
+        if (scene3D) {
+            vrTeleportRing = new THREE.Group();
+            const outerGeo = new THREE.RingGeometry(12, 16, 32);
+            outerGeo.rotateX(-Math.PI / 2);
+            const outerMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide });
+            vrTeleportRing.add(new THREE.Mesh(outerGeo, outerMat));
+
+            const innerGeo = new THREE.CircleGeometry(6, 24);
+            innerGeo.rotateX(-Math.PI / 2);
+            const innerMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+            vrTeleportRing.add(new THREE.Mesh(innerGeo, innerMat));
+
+            vrTeleportRing.visible = false;
+            scene3D.add(vrTeleportRing);
         }
     }
 
@@ -1181,12 +1203,18 @@ let modoPlanoActual = '2d';
 
         const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
 
-        // Raycaster para detectar si apunta a un botón del menú 3D flotante
+        // Raycaster para detectar menú 3D flotante o punto de teletransporte en el piso
         let botonApuntado = null;
-        if (vrMenuButtons.length > 0 && vrControllers.length > 0) {
-            const raycasterVR = new THREE.Raycaster();
-            const tempMatrix = new THREE.Matrix4();
+        let puntoTeletransporte = null;
+        const raycasterVR = new THREE.Raycaster();
+        const tempMatrix = new THREE.Matrix4();
+        const planoPisoVR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+        if (vrMenuButtons.length > 0) {
             vrMenuButtons.forEach(b => b.scale.set(1, 1, 1));
+        }
+
+        if (vrControllers.length > 0) {
             for (let cIdx = 0; cIdx < vrControllers.length; cIdx++) {
                 const ctrl = vrControllers[cIdx];
                 if (!ctrl) continue;
@@ -1194,12 +1222,36 @@ let modoPlanoActual = '2d';
                 tempMatrix.identity().extractRotation(ctrl.matrixWorld);
                 raycasterVR.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
                 raycasterVR.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
-                const hits = raycasterVR.intersectObjects(vrMenuButtons, false);
-                if (hits.length > 0) {
-                    botonApuntado = hits[0].object;
-                    botonApuntado.scale.set(1.12, 1.12, 1.12);
-                    break;
+
+                // 1. Prioridad: botones del menú 3D flotante
+                if (vrMenuButtons.length > 0) {
+                    const hits = raycasterVR.intersectObjects(vrMenuButtons, false);
+                    if (hits.length > 0) {
+                        botonApuntado = hits[0].object;
+                        botonApuntado.scale.set(1.12, 1.12, 1.12);
+                        break;
+                    }
                 }
+
+                // 2. Si no apunta al menú, calcular punto sobre el piso para teletransporte
+                if (!puntoTeletransporte) {
+                    const hitPiso = new THREE.Vector3();
+                    if (raycasterVR.ray.intersectPlane(planoPisoVR, hitPiso)) {
+                        const dist = hitPiso.distanceTo(vrRig.position);
+                        if (dist > 5 && dist < 3500) {
+                            puntoTeletransporte = hitPiso;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (vrTeleportRing) {
+            if (puntoTeletransporte && !botonApuntado) {
+                vrTeleportRing.visible = true;
+                vrTeleportRing.position.set(puntoTeletransporte.x, 0.5, puntoTeletransporte.z);
+            } else {
+                vrTeleportRing.visible = false;
             }
         }
 
@@ -1223,10 +1275,15 @@ let modoPlanoActual = '2d';
             const triggerPressed = !!(gp.buttons && gp.buttons[0] && gp.buttons[0].pressed);
             const boost = triggerPressed ? 2.2 : 1.0;
 
-            // Gatillo sobre botón del menú 3D flotante (flanco de subida)
+            // Gatillo (flanco de subida): ejecutar botón de menú O teletransportar al punto del piso
             const trigKey = src.handedness + '_trig';
-            if (triggerPressed && !vrPrevBtnPressed[trigKey] && botonApuntado && botonApuntado.userData.vrAction) {
-                ejecutarAccionMenuVR(botonApuntado.userData.vrAction);
+            if (triggerPressed && !vrPrevBtnPressed[trigKey]) {
+                if (botonApuntado && botonApuntado.userData.vrAction) {
+                    ejecutarAccionMenuVR(botonApuntado.userData.vrAction);
+                } else if (puntoTeletransporte) {
+                    vrRig.position.x = puntoTeletransporte.x;
+                    vrRig.position.z = puntoTeletransporte.z;
+                }
             }
             vrPrevBtnPressed[trigKey] = triggerPressed;
 
@@ -1248,7 +1305,7 @@ let modoPlanoActual = '2d';
 
             if (src.handedness === 'left') {
                 // Stick izquierdo: moverse adelante/atrás/izquierda/derecha
-                const vel = 3.2 * boost;
+                const vel = 7.5 * boost;
                 if (ay !== 0) {
                     vrRig.position.addScaledVector(forward, -ay * vel);
                 }
@@ -1265,7 +1322,7 @@ let modoPlanoActual = '2d';
                 }
             } else {
                 // Controlador único / genérico: mover adelante/atrás y girar
-                const vel = 3.2 * boost;
+                const vel = 7.5 * boost;
                 if (ay !== 0) vrRig.position.addScaledVector(forward, -ay * vel);
                 if (ax !== 0) vrRig.rotation.y -= ax * 0.035;
             }
@@ -1479,6 +1536,10 @@ let modoPlanoActual = '2d';
                 vrControllers = [];
                 vrMenuGroup = null;
                 vrPrevBtnPressed = {};
+                if (vrTeleportRing && scene3D) {
+                    scene3D.remove(vrTeleportRing);
+                    vrTeleportRing = null;
+                }
                 if (vrRig) {
                     if (camera3D && vrRig.children.includes(camera3D)) {
                         vrRig.remove(camera3D);
