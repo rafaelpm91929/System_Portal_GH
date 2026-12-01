@@ -66,6 +66,11 @@ let modoPlanoActual = '2d';
     let xrSessionActiva = null;
     let vrPrevCameraState = null;
     let vrAnimLoopStarted = false;
+    let vrMenuGroup = null;
+    let vrControllers = [];
+    let vrMenuButtons = [];
+    let vrPrevBtnPressed = {};
+    let vrVistaAerea = false;
     const VR_ESCALA_METROS = 18; // 1 metro real = 18 unidades de escena (altura ojos ~1.6m -> ~29u dentro de muros de 45u)
 
     function alternarFondo3D() {
@@ -713,7 +718,7 @@ let modoPlanoActual = '2d';
             alternarModoPlano('2d');
         } else if (modo === '3d') {
             esModoLectura = true;
-            if (grupoSwitch) grupoSwitch.style.setProperty('display', 'none', 'important');
+            if (grupoSwitch) grupoSwitch.style.setProperty('display', 'inline-flex', 'important');
             if (btnPrintPDF) btnPrintPDF.style.setProperty('display', 'none', 'important');
             if (toolbarEditar) toolbarEditar.style.setProperty('display', 'none', 'important');
             if (btnNuevoPlano) btnNuevoPlano.style.setProperty('display', 'none', 'important');
@@ -737,7 +742,7 @@ let modoPlanoActual = '2d';
             alternarModoPlano('3d');
         } else { // 2d viewer
             esModoLectura = true;
-            if (grupoSwitch) grupoSwitch.style.setProperty('display', 'none', 'important');
+            if (grupoSwitch) grupoSwitch.style.setProperty('display', 'inline-flex', 'important');
             if (btnPrintPDF) btnPrintPDF.style.setProperty('display', 'inline-block', 'important');
             if (toolbarEditar) toolbarEditar.style.setProperty('display', 'none', 'important');
             if (btnNuevoPlano) btnNuevoPlano.style.setProperty('display', 'none', 'important');
@@ -1044,54 +1049,225 @@ let modoPlanoActual = '2d';
         renderer3D.setSize(w, h);
     }
 
+    function crearBotonCanvasVR(texto, bgColor, borderColor) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 140;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 42px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(texto, canvas.width / 2, canvas.height / 2);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+        const geo = new THREE.PlaneGeometry(0.42, 0.12);
+        return new THREE.Mesh(geo, mat);
+    }
+
+    function crearMenuFlotanteVR() {
+        if (!vrRig) return;
+        if (vrMenuGroup) {
+            vrRig.remove(vrMenuGroup);
+            vrMenuGroup = null;
+        }
+        vrMenuButtons = [];
+        vrMenuGroup = new THREE.Group();
+        // Posición cómoda al frente y abajo (en metros del rig VR) para no estorbar la vista
+        vrMenuGroup.position.set(0, 0.42, -1.35);
+        vrMenuGroup.rotation.x = -0.35;
+
+        const btnSalir3D = crearBotonCanvasVR('Salir a Vista 3D', '#0f172a', '#38bdf8');
+        btnSalir3D.position.set(-0.69, 0, 0);
+        btnSalir3D.userData = { vrAction: 'salir_3d', baseScale: 1 };
+        vrMenuGroup.add(btnSalir3D);
+        vrMenuButtons.push(btnSalir3D);
+
+        const btnIr2D = crearBotonCanvasVR('Ir a Vista 2D', '#0f172a', '#a855f7');
+        btnIr2D.position.set(-0.23, 0, 0);
+        btnIr2D.userData = { vrAction: 'salir_2d', baseScale: 1 };
+        vrMenuGroup.add(btnIr2D);
+        vrMenuButtons.push(btnIr2D);
+
+        const btnInicio = crearBotonCanvasVR('Lista de Planos', '#0f172a', '#ef4444');
+        btnInicio.position.set(0.23, 0, 0);
+        btnInicio.userData = { vrAction: 'salir_inicio', baseScale: 1 };
+        vrMenuGroup.add(btnInicio);
+        vrMenuButtons.push(btnInicio);
+
+        const btnAltura = crearBotonCanvasVR('Piso / Aérea (A)', '#0f172a', '#f59e0b');
+        btnAltura.position.set(0.69, 0, 0);
+        btnAltura.userData = { vrAction: 'toggle_altura', baseScale: 1 };
+        vrMenuGroup.add(btnAltura);
+        vrMenuButtons.push(btnAltura);
+
+        vrRig.add(vrMenuGroup);
+
+        // Rayos guía en los controles (0 y 1)
+        vrControllers = [];
+        if (renderer3D && renderer3D.xr && typeof renderer3D.xr.getController === 'function') {
+            for (let idx = 0; idx < 2; idx++) {
+                const ctrl = renderer3D.xr.getController(idx);
+                if (ctrl) {
+                    const lineGeo = new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(0, 0, 0),
+                        new THREE.Vector3(0, 0, -3)
+                    ]);
+                    const lineMat = new THREE.LineBasicMaterial({ color: 0xc084fc });
+                    const rayLine = new THREE.Line(lineGeo, lineMat);
+                    ctrl.add(rayLine);
+                    vrRig.add(ctrl);
+                    vrControllers.push(ctrl);
+                }
+            }
+        }
+    }
+
+    async function salirDeModoVR(destinoVista = '3d') {
+        window._vrDestinoAlSalir = destinoVista;
+        if (xrSessionActiva) {
+            try {
+                await xrSessionActiva.end();
+            } catch (e) {}
+        } else if (destinoVista === '2d' || destinoVista === 'inicio') {
+            activarModoNavegacion(destinoVista);
+        }
+    }
+
+    function ejecutarAccionMenuVR(action) {
+        if (action === 'salir_3d') {
+            salirDeModoVR('3d');
+        } else if (action === 'salir_2d') {
+            salirDeModoVR('2d');
+        } else if (action === 'salir_inicio') {
+            salirDeModoVR('inicio');
+        } else if (action === 'toggle_altura' && vrRig) {
+            vrVistaAerea = !vrVistaAerea;
+            vrRig.position.y = vrVistaAerea ? 320 : 0;
+        }
+    }
+
     function procesarControlesVR() {
         if (!xrSessionActiva || !vrRig || !camera3D) return;
         const fuentes = xrSessionActiva.inputSources;
         if (!fuentes || fuentes.length === 0) return;
 
+        // Obtener dirección real hacia donde mira el visor (compatible con Three.js r128 ArrayCamera)
         const xrCam = (renderer3D.xr && typeof renderer3D.xr.getCamera === 'function')
             ? renderer3D.xr.getCamera(camera3D)
             : camera3D;
+        const camFuente = (xrCam && xrCam.cameras && xrCam.cameras.length > 0) ? xrCam.cameras[0] : camera3D;
 
-        const forward = new THREE.Vector3();
-        xrCam.getWorldDirection(forward);
+        const rotQuat = new THREE.Quaternion();
+        if (camFuente && camFuente.matrixWorld) {
+            rotQuat.setFromRotationMatrix(camFuente.matrixWorld);
+        }
+        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(rotQuat);
         forward.y = 0;
-        if (forward.lengthSq() > 0.0001) forward.normalize();
+        if (forward.lengthSq() < 0.0001) {
+            forward.set(0, 0, -1).applyQuaternion(vrRig.quaternion);
+            forward.y = 0;
+        }
+        forward.normalize();
 
-        const right = new THREE.Vector3();
-        right.crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+        // Raycaster para detectar si apunta a un botón del menú 3D flotante
+        let botonApuntado = null;
+        if (vrMenuButtons.length > 0 && vrControllers.length > 0) {
+            const raycasterVR = new THREE.Raycaster();
+            const tempMatrix = new THREE.Matrix4();
+            vrMenuButtons.forEach(b => b.scale.set(1, 1, 1));
+            for (let cIdx = 0; cIdx < vrControllers.length; cIdx++) {
+                const ctrl = vrControllers[cIdx];
+                if (!ctrl) continue;
+                ctrl.updateMatrixWorld(true);
+                tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+                raycasterVR.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+                raycasterVR.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+                const hits = raycasterVR.intersectObjects(vrMenuButtons, false);
+                if (hits.length > 0) {
+                    botonApuntado = hits[0].object;
+                    botonApuntado.scale.set(1.12, 1.12, 1.12);
+                    break;
+                }
+            }
+        }
 
         for (let i = 0; i < fuentes.length; i++) {
             const src = fuentes[i];
             const gp = src.gamepad;
-            if (!gp || !gp.axes || gp.axes.length < 4) continue;
+            if (!gp || !gp.axes) continue;
 
-            const axisX = Math.abs(gp.axes[2]) > 0.18 ? gp.axes[2] : 0;
-            const axisY = Math.abs(gp.axes[3]) > 0.18 ? gp.axes[3] : 0;
-            const boost = (gp.buttons && gp.buttons[0] && gp.buttons[0].pressed) ? 2.0 : 1.0;
+            // Leer stick (Meta Quest usa axes[2], axes[3]; otros usan axes[0], axes[1])
+            let ax = 0, ay = 0;
+            if (gp.axes.length >= 4) {
+                ax = Math.abs(gp.axes[2]) > Math.abs(gp.axes[0]) ? gp.axes[2] : gp.axes[0];
+                ay = Math.abs(gp.axes[3]) > Math.abs(gp.axes[1]) ? gp.axes[3] : gp.axes[1];
+            } else if (gp.axes.length >= 2) {
+                ax = gp.axes[0];
+                ay = gp.axes[1];
+            }
+            if (Math.abs(ax) < 0.15) ax = 0;
+            if (Math.abs(ay) < 0.15) ay = 0;
+
+            const triggerPressed = !!(gp.buttons && gp.buttons[0] && gp.buttons[0].pressed);
+            const boost = triggerPressed ? 2.2 : 1.0;
+
+            // Gatillo sobre botón del menú 3D flotante (flanco de subida)
+            const trigKey = src.handedness + '_trig';
+            if (triggerPressed && !vrPrevBtnPressed[trigKey] && botonApuntado && botonApuntado.userData.vrAction) {
+                ejecutarAccionMenuVR(botonApuntado.userData.vrAction);
+            }
+            vrPrevBtnPressed[trigKey] = triggerPressed;
+
+            // Botón A / X (buttons[4]): Alternar altura Piso / Aérea
+            const btnA = !!(gp.buttons && gp.buttons[4] && gp.buttons[4].pressed);
+            const keyA = src.handedness + '_A';
+            if (btnA && !vrPrevBtnPressed[keyA]) {
+                ejecutarAccionMenuVR('toggle_altura');
+            }
+            vrPrevBtnPressed[keyA] = btnA;
+
+            // Botón B / Y (buttons[5]): Salir de VR y volver a vista 3D
+            const btnB = !!(gp.buttons && gp.buttons[5] && gp.buttons[5].pressed);
+            const keyB = src.handedness + '_B';
+            if (btnB && !vrPrevBtnPressed[keyB]) {
+                ejecutarAccionMenuVR('salir_3d');
+            }
+            vrPrevBtnPressed[keyB] = btnB;
 
             if (src.handedness === 'left') {
-                // Stick izquierdo: caminar en la dirección de la mirada
-                const vel = 2.4 * boost;
-                if (axisY !== 0) {
-                    vrRig.position.addScaledVector(forward, -axisY * vel);
+                // Stick izquierdo: moverse adelante/atrás/izquierda/derecha
+                const vel = 3.2 * boost;
+                if (ay !== 0) {
+                    vrRig.position.addScaledVector(forward, -ay * vel);
                 }
-                if (axisX !== 0) {
-                    vrRig.position.addScaledVector(right, axisX * vel);
+                if (ax !== 0) {
+                    vrRig.position.addScaledVector(right, ax * vel);
                 }
             } else if (src.handedness === 'right') {
-                // Stick derecho: girar suavemente y subir/bajar altura
-                if (axisX !== 0) {
-                    vrRig.rotation.y -= axisX * 0.035;
+                // Stick derecho: girar izquierda/derecha y subir/bajar altura
+                if (ax !== 0) {
+                    vrRig.rotation.y -= ax * 0.035;
                 }
-                if (axisY !== 0) {
-                    vrRig.position.y = Math.max(0, vrRig.position.y - axisY * 1.5);
+                if (ay !== 0) {
+                    vrRig.position.y = Math.max(0, vrRig.position.y - ay * 2.2 * boost);
                 }
             } else {
-                // Controlador sin handedness definido: permitir caminar
-                const vel = 2.4 * boost;
-                if (axisY !== 0) vrRig.position.addScaledVector(forward, -axisY * vel);
-                if (axisX !== 0) vrRig.position.addScaledVector(right, axisX * vel);
+                // Controlador único / genérico: mover adelante/atrás y girar
+                const vel = 3.2 * boost;
+                if (ay !== 0) vrRig.position.addScaledVector(forward, -ay * vel);
+                if (ax !== 0) vrRig.rotation.y -= ax * 0.035;
             }
         }
     }
@@ -1283,11 +1459,14 @@ let modoPlanoActual = '2d';
             vrRig = new THREE.Group();
             vrRig.position.set(posX, 0, posZ);
             vrRig.scale.set(VR_ESCALA_METROS, VR_ESCALA_METROS, VR_ESCALA_METROS);
+            vrVistaAerea = false;
+            vrPrevBtnPressed = {};
 
             camera3D.position.set(0, 0, 0);
             camera3D.rotation.set(0, 0, 0);
             vrRig.add(camera3D);
             scene3D.add(vrRig);
+            crearMenuFlotanteVR();
 
             if (typeof renderer3D.xr.setReferenceSpaceType === 'function') {
                 renderer3D.xr.setReferenceSpaceType('local-floor');
@@ -1296,6 +1475,10 @@ let modoPlanoActual = '2d';
 
             session.addEventListener('end', () => {
                 xrSessionActiva = null;
+                vrMenuButtons = [];
+                vrControllers = [];
+                vrMenuGroup = null;
+                vrPrevBtnPressed = {};
                 if (vrRig) {
                     if (camera3D && vrRig.children.includes(camera3D)) {
                         vrRig.remove(camera3D);
@@ -1316,6 +1499,12 @@ let modoPlanoActual = '2d';
                     controls3D.enabled = true;
                 }
                 vrPrevCameraState = null;
+
+                const destino = window._vrDestinoAlSalir;
+                window._vrDestinoAlSalir = null;
+                if (destino === '2d' || destino === 'inicio') {
+                    activarModoNavegacion(destino);
+                }
             });
 
             return true;
