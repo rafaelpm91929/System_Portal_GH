@@ -146,23 +146,25 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #060913;
-            --bg-panel: #0c1222;
-            --bg-card: #11182c;
-            --gold: #d4af37;
-            --gold-light: #f3d778;
-            --border-gold: rgba(212, 175, 55, 0.25);
+            --bg-page: #f4f7fb;
+            --bg-panel: #ffffff;
+            --bg-card: #ffffff;
+            --blue-primary: #1d4ed8;
+            --blue-accent: #2563eb;
+            --blue-soft: #eff6ff;
+            --border-blue: #bfdbfe;
+            --border-light: #e2e8f0;
         }
         body {
-            background: var(--bg-dark);
-            color: #f8fafc;
+            background: var(--bg-page);
+            color: #0f172a;
             font-family: 'Plus Jakarta Sans', sans-serif;
             min-height: 100vh;
             margin: 0;
         }
         .topbar-ag {
-            background: rgba(12, 18, 34, 0.95);
-            border-bottom: 1px solid var(--border-gold);
+            background: linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 100%);
+            border-bottom: 1px solid #1e40af;
             padding: 12px 24px;
             display: flex;
             align-items: center;
@@ -170,6 +172,7 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
             position: sticky;
             top: 0;
             z-index: 100;
+            box-shadow: 0 4px 14px rgba(30, 58, 138, 0.16);
         }
         .layout-compliance {
             display: grid;
@@ -181,40 +184,40 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
         }
         .sidebar-tree {
             background: var(--bg-panel);
-            border-right: 1px solid rgba(255,255,255,0.08);
+            border-right: 1px solid var(--border-light);
             padding: 20px 16px;
         }
         .tree-root-title {
             font-size: 0.85rem;
             font-weight: 800;
-            letter-spacing: 1.5px;
-            color: #ef4444;
+            letter-spacing: 1.4px;
+            color: var(--blue-primary);
             text-transform: uppercase;
             margin-bottom: 14px;
         }
         .tree-agency-box {
-            border: 1px solid var(--border-gold);
+            border: 1px solid var(--border-blue);
             border-radius: 12px;
-            background: rgba(255,255,255,0.02);
+            background: #f8fafc;
             overflow: hidden;
         }
         .tree-agency-header {
             padding: 10px 12px;
-            background: rgba(212, 175, 55, 0.16);
-            border-bottom: 1px solid var(--border-gold);
+            background: var(--blue-primary);
+            border-bottom: 1px solid var(--blue-primary);
             font-weight: 700;
             font-size: 0.84rem;
-            color: var(--gold-light);
+            color: #ffffff;
         }
         .tree-branch-group {
             padding: 8px 10px 10px 16px;
-            border-left: 2px solid rgba(148, 163, 184, 0.2);
+            border-left: 2px solid #cbd5e1;
             margin: 8px 0 8px 14px;
         }
         .tree-branch-title {
             font-size: 0.78rem;
             font-weight: 800;
-            color: #60a5fa;
+            color: var(--blue-primary);
             margin-bottom: 6px;
         }
         .tree-leaf-link {
@@ -224,52 +227,71 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
             padding: 7px 10px;
             margin: 3px 0 3px 10px;
             border-radius: 8px;
-            color: #cbd5e1;
+            color: #334155;
             text-decoration: none;
             font-size: 0.8rem;
             font-weight: 600;
+            transition: all 0.15s;
         }
-        .tree-leaf-link:hover { background: rgba(255,255,255,0.06); color: #fff; }
+        .tree-leaf-link:hover { background: #e2e8f0; color: #0f172a; }
         .tree-leaf-link.active {
-            background: linear-gradient(90deg, rgba(212,175,55,0.22), rgba(212,175,55,0.06));
-            color: var(--gold-light);
-            border: 1px solid var(--border-gold);
+            background: var(--blue-soft);
+            color: var(--blue-primary);
+            border: 1px solid var(--border-blue);
         }
         .main-content { padding: 26px 30px; }
         .hero-box {
-            background: linear-gradient(135deg, rgba(17,24,44,0.95), rgba(12,18,34,0.98));
-            border: 1px solid var(--border-gold);
+            background: #ffffff;
+            border: 1px solid var(--border-blue);
+            border-left: 5px solid var(--blue-primary);
             border-radius: 16px;
             padding: 20px 24px;
             margin-bottom: 24px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
         }
         .item-card {
-            background: var(--bg-card);
-            border: 1px solid rgba(255,255,255,0.08);
+            background: #ffffff;
+            border: 1px solid var(--border-light);
             border-radius: 14px;
             padding: 18px;
             height: 100%;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
         }
-        .item-card:hover { border-color: var(--border-gold); }
-        .modal-content { background: #0f172a; color: #f8fafc; border: 1px solid var(--border-gold); }
+        .item-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--blue-accent);
+            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.1);
+        }
+        .btn-blue {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            font-weight: 700;
+            border: none;
+        }
+        .btn-blue:hover {
+            background: linear-gradient(135deg, #1d4ed8, #1e40af);
+            color: #ffffff;
+        }
+        .modal-content { background: #ffffff; color: #0f172a; border: 1px solid var(--border-blue); }
     </style>
 </head>
 <body>
 
 <header class="topbar-ag">
-    <div class="d-flex align-items-center gap-2 fw-bold text-warning">
+    <div class="d-flex align-items-center gap-2 fw-bold text-white">
         <i class="bi bi-shield-check fs-4"></i>
         <span>COMPLIANCE · <?php echo htmlspecialchars(mb_strtoupper($agenciaNombre)); ?></span>
-        <span class="badge bg-secondary ms-2" style="font-size:0.7rem;">Solo Consulta y Cursos</span>
+        <span class="badge bg-white text-primary ms-2" style="font-size:0.7rem;">Solo Consulta y Cursos</span>
     </div>
     <div class="d-flex align-items-center gap-2">
-        <span class="small text-secondary d-none d-md-inline">
+        <span class="small text-white text-opacity-75 d-none d-md-inline">
             <i class="bi bi-person-circle me-1"></i><?php echo htmlspecialchars($nombreUsuario); ?>
         </span>
-        <a href="menu.php" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+        <a href="menu.php" class="btn btn-sm btn-outline-light rounded-pill px-3">
             <i class="bi bi-arrow-left me-1"></i> Menú
         </a>
     </div>
@@ -313,8 +335,8 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
             </div>
         </div>
 
-        <div class="mt-3 p-2 rounded border border-secondary border-opacity-25 small text-secondary">
-            <i class="bi bi-lock-fill text-warning me-1"></i>
+        <div class="mt-3 p-2 rounded border border-primary border-opacity-25 bg-primary bg-opacity-10 small text-dark">
+            <i class="bi bi-lock-fill text-primary me-1"></i>
             Contenido administrado centralmente en <strong>portal.grupohuerta.mx</strong>. Solo visualizas la información de tu agencia.
         </div>
     </aside>
@@ -328,7 +350,7 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
         <?php endif; ?>
 
         <div class="hero-box">
-            <div class="text-uppercase small text-warning fw-bold mb-1">
+            <div class="text-uppercase small text-primary fw-bold mb-1">
                 COMPLIANCE <i class="bi bi-chevron-right mx-1"></i>
                 AGENCIA: <?php echo htmlspecialchars($agenciaNombre); ?>
                 <i class="bi bi-chevron-right mx-1"></i>
@@ -336,7 +358,7 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
                 <i class="bi bi-chevron-right mx-1"></i>
                 <?php echo $subActiva; ?>
             </div>
-            <h3 class="fw-bold mb-1">
+            <h3 class="fw-bold text-dark mb-1">
                 <?php echo $subActiva === 'CURSOS' ? 'Cursos de Capacitación' : 'Documentos, Formatos y Políticas'; ?>
                 (<?php echo $ramaActiva === 'ANTICORRUPCION' ? 'Anticorrupción' : 'PLD'; ?>)
             </h3>
@@ -348,9 +370,9 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
         </div>
 
         <?php if (empty($itemsVista)): ?>
-            <div class="text-center py-5 border border-secondary border-dashed rounded-4" style="background: rgba(255,255,255,0.02);">
-                <i class="bi bi-folder2-open display-4 text-secondary"></i>
-                <h5 class="mt-3 text-light">No hay <?php echo strtolower($subActiva); ?> disponibles por el momento</h5>
+            <div class="text-center py-5 bg-white border border-primary border-opacity-25 rounded-4 shadow-sm">
+                <i class="bi bi-folder2-open display-4 text-primary opacity-50"></i>
+                <h5 class="mt-3 text-dark fw-bold">No hay <?php echo strtolower($subActiva); ?> disponibles por el momento</h5>
                 <p class="text-secondary small mb-0">Cuando el área autorizada en Grupo Huerta publique contenido para tu agencia, aparecerá aquí.</p>
             </div>
         <?php else: ?>
@@ -364,7 +386,7 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
                     <div class="item-card">
                         <div>
                             <div class="d-flex justify-content-between align-items-start mb-2">
-                                <span class="badge bg-warning bg-opacity-25 text-warning border border-warning">
+                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">
                                     <?php echo htmlspecialchars(strtoupper($item['tipo'])); ?>
                                 </span>
                                 <?php if ($subActiva === 'CURSOS' && $completado): ?>
@@ -373,29 +395,29 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
                                     <span class="small text-secondary fw-bold"><?php echo htmlspecialchars($item['codigo'] ?? ''); ?></span>
                                 <?php endif; ?>
                             </div>
-                            <h5 class="fw-bold text-white mb-2"><?php echo htmlspecialchars($item['titulo']); ?></h5>
+                            <h5 class="fw-bold text-dark mb-2"><?php echo htmlspecialchars($item['titulo']); ?></h5>
                             <p class="small text-secondary mb-3"><?php echo htmlspecialchars($item['descripcion'] ?? ''); ?></p>
                             <div class="d-flex flex-wrap gap-2 small text-secondary mb-3">
                                 <span><i class="bi bi-tag me-1"></i>v<?php echo htmlspecialchars($item['version'] ?? '1.0'); ?></span>
                                 <?php if ($subActiva === 'CURSOS' && intval($item['duracion_minutos'] ?? 0) > 0): ?>
-                                    <span class="text-info"><i class="bi bi-clock me-1"></i><?php echo intval($item['duracion_minutos']); ?> min</span>
+                                    <span class="text-primary fw-semibold"><i class="bi bi-clock me-1"></i><?php echo intval($item['duracion_minutos']); ?> min</span>
                                 <?php endif; ?>
                             </div>
                         </div>
 
-                        <div class="d-flex gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <div class="d-flex gap-2 pt-2 border-top border-light-subtle">
                             <?php if ($subActiva === 'CURSOS'): ?>
-                                <button type="button" class="btn btn-sm btn-warning text-dark fw-bold flex-grow-1"
+                                <button type="button" class="btn btn-sm btn-blue flex-grow-1"
                                         onclick='abrirCurso(<?php echo htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8"); ?>, <?php echo htmlspecialchars(json_encode($streamUrl), ENT_QUOTES, "UTF-8"); ?>)'>
                                     <i class="bi bi-play-circle-fill me-1"></i>
                                     <?php echo $completado ? 'Repasar Curso' : 'Realizar Curso'; ?>
                                 </button>
                             <?php else: ?>
                                 <?php if (!empty($item['archivo_url'])): ?>
-                                    <a href="<?php echo $streamUrl; ?>" target="_blank" class="btn btn-sm btn-outline-warning flex-grow-1">
+                                    <a href="<?php echo $streamUrl; ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-grow-1">
                                         <i class="bi bi-eye me-1"></i> Visualizar
                                     </a>
-                                    <a href="<?php echo $streamUrl; ?>" download class="btn btn-sm btn-warning text-dark fw-bold">
+                                    <a href="<?php echo $streamUrl; ?>" download class="btn btn-sm btn-blue">
                                         <i class="bi bi-download"></i>
                                     </a>
                                 <?php endif; ?>
@@ -413,23 +435,23 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
 <div class="modal fade" id="modalRealizarCurso" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title text-warning fw-bold" id="cursoModalTitulo">Curso</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <div class="modal-header border-light-subtle bg-primary bg-opacity-10">
+                <h5 class="modal-title text-primary fw-bold" id="cursoModalTitulo">Curso</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <p class="small text-secondary" id="cursoModalDesc"></p>
                 <div id="cursoMaterialBox" class="mb-3"></div>
                 <div id="cursoQuizBox" class="d-none">
-                    <hr class="border-secondary">
-                    <h6 class="text-info fw-bold mb-3"><i class="bi bi-ui-checks me-1"></i> Evaluación del Curso</h6>
+                    <hr class="border-light-subtle">
+                    <h6 class="text-primary fw-bold mb-3"><i class="bi bi-ui-checks me-1"></i> Evaluación del Curso</h6>
                     <div id="cursoPreguntasContainer"></div>
                 </div>
                 <div id="cursoResultadoMsg" class="alert d-none mt-3"></div>
             </div>
-            <div class="modal-footer border-secondary">
+            <div class="modal-footer border-light-subtle">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
-                <button type="button" class="btn btn-warning text-dark fw-bold" id="btnCompletarCurso" onclick="enviarCursoCompletado()">
+                <button type="button" class="btn btn-blue" id="btnCompletarCurso" onclick="enviarCursoCompletado()">
                     <i class="bi bi-check2-circle me-1"></i> Finalizar y Registrar Curso
                 </button>
             </div>
@@ -457,13 +479,13 @@ function abrirCurso(item, streamUrl) {
         if (ext === 'mp4' || ext === 'webm') {
             matHtml += `<video controls class="w-100 rounded mb-2" style="max-height:360px;"><source src="${streamUrl}" type="video/${ext}"></video>`;
         } else if (ext === 'pdf') {
-            matHtml += `<iframe src="${streamUrl}" class="w-100 rounded mb-2 border border-secondary" style="height:380px;"></iframe>`;
+            matHtml += `<iframe src="${streamUrl}" class="w-100 rounded mb-2 border border-light-subtle" style="height:380px;"></iframe>`;
         } else {
-            matHtml += `<a href="${streamUrl}" target="_blank" class="btn btn-outline-warning btn-sm mb-2"><i class="bi bi-file-earmark me-1"></i>Abrir Material Adjunto</a>`;
+            matHtml += `<a href="${streamUrl}" target="_blank" class="btn btn-outline-primary btn-sm mb-2"><i class="bi bi-file-earmark me-1"></i>Abrir Material Adjunto</a>`;
         }
     }
     if (item.curso_url) {
-        matHtml += `<div><a href="${item.curso_url}" target="_blank" class="btn btn-info btn-sm text-dark fw-bold"><i class="bi bi-box-arrow-up-right me-1"></i>Abrir Enlace Externo del Curso</a></div>`;
+        matHtml += `<div><a href="${item.curso_url}" target="_blank" class="btn btn-blue btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i>Abrir Enlace Externo del Curso</a></div>`;
     }
     document.getElementById('cursoMaterialBox').innerHTML = matHtml || '<div class="text-secondary small">Lee las instrucciones y finaliza el curso para registrar tu cumplimiento.</div>';
 
@@ -480,8 +502,8 @@ function abrirCurso(item, streamUrl) {
             if (parts.length >= 4) {
                 const correcta = parseInt(parts[4] || '1', 10);
                 preguntasActuales.push({ pregunta: parts[0], opciones: [parts[1], parts[2], parts[3]], correcta });
-                let html = `<div class="mb-3 p-2 rounded bg-dark border border-secondary">
-                    <div class="fw-bold small mb-2">${idx + 1}. ${parts[0]}</div>`;
+                let html = `<div class="mb-3 p-3 rounded bg-light border border-light-subtle">
+                    <div class="fw-bold small text-dark mb-2">${idx + 1}. ${parts[0]}</div>`;
                 [1, 2, 3].forEach(opIdx => {
                     if (parts[opIdx]) {
                         html += `<div class="form-check small">
