@@ -42,10 +42,13 @@ $agenciasConectadas = $CATALOGO_AGENCIAS ?? [];
 $clavesAgencias = array_keys($agenciasConectadas);
 $primeraAgenciaClave = !empty($clavesAgencias) ? $clavesAgencias[0] : 'divolavilla';
 
-// Parámetros de navegación en el árbol
-$agenciaActiva = trim($_GET['agencia'] ?? ($_POST['agencia_activa_nav'] ?? $primeraAgenciaClave));
-if (!isset($agenciasConectadas[$agenciaActiva]) && !empty($clavesAgencias) && $agenciaActiva !== '_avance' && $agenciaActiva !== '_conexion') {
-    $agenciaActiva = $primeraAgenciaClave;
+// Parámetros de navegación: por defecto '_galeria' (galería en movimiento de agencias)
+$agenciaActiva = trim($_GET['agencia'] ?? ($_POST['agencia_activa_nav'] ?? '_galeria'));
+if ($agenciaActiva === '') {
+    $agenciaActiva = '_galeria';
+}
+if (!isset($agenciasConectadas[$agenciaActiva]) && !in_array($agenciaActiva, ['_galeria', '_avance', '_conexion'])) {
+    $agenciaActiva = '_galeria';
 }
 $ramaActiva = strtoupper(trim($_GET['rama'] ?? ($_POST['rama_activa_nav'] ?? 'PLD')));
 if (!in_array($ramaActiva, ['PLD', 'ANTICORRUPCION'])) {
@@ -496,6 +499,97 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             border-color: var(--gold);
             box-shadow: 0 0 0 0.2rem rgba(212,175,55,0.2);
         }
+        /* GALERÍA EN MOVIMIENTO DE EXPEDIENTES POR AGENCIA */
+        .gallery-viewport {
+            position: relative;
+            overflow: hidden;
+            padding: 14px 4px 24px 4px;
+            mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent);
+            -webkit-mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent);
+        }
+        .gallery-track {
+            display: flex;
+            gap: 22px;
+            width: max-content;
+            animation: deslizarAgencias 34s linear infinite;
+        }
+        .gallery-viewport:hover .gallery-track,
+        .gallery-track.paused {
+            animation-play-state: paused;
+        }
+        @keyframes deslizarAgencias {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        .expediente-card {
+            width: 330px;
+            flex-shrink: 0;
+            background: linear-gradient(160deg, #111a30 0%, #0a1020 100%);
+            border: 1px solid rgba(212, 175, 55, 0.28);
+            border-radius: 18px;
+            overflow: hidden;
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .expediente-card:hover {
+            transform: translateY(-6px) scale(1.015);
+            border-color: var(--gold-light);
+            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55), 0 0 24px rgba(212, 175, 55, 0.18);
+        }
+        .expediente-cover {
+            height: 140px;
+            position: relative;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .expediente-cover img.bg-foto {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.48;
+            transition: transform 0.4s ease;
+        }
+        .expediente-card:hover .expediente-cover img.bg-foto {
+            transform: scale(1.06);
+        }
+        .expediente-cover-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(10,16,32,0.95) 0%, rgba(10,16,32,0.25) 100%);
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            padding: 12px 16px;
+        }
+        .expediente-logo-pill {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.95);
+            padding: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        }
+        .expediente-logo-pill img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        .expediente-tree-mini {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.76rem;
+        }
     </style>
 </head>
 <body>
@@ -506,7 +600,10 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         <span>COMPLIANCE CENTRAL · GRUPO HUERTA</span>
         <span class="badge bg-warning text-dark ms-2" style="font-size:0.7rem;">portal.grupohuerta.mx</span>
     </div>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="?agencia=_galeria" class="btn btn-sm <?php echo $agenciaActiva === '_galeria' ? 'btn-gold' : 'btn-outline-warning'; ?> rounded-pill px-3">
+            <i class="bi bi-images me-1"></i> Galería Agencias
+        </a>
         <?php if ($puedeCrear): ?>
             <button type="button" class="btn btn-sm btn-gold rounded-pill px-3" onclick="abrirModalSubir()">
                 <i class="bi bi-cloud-upload me-1"></i> Subir Contenido
@@ -527,11 +624,158 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
     </div>
 </header>
 
+<?php if ($agenciaActiva === '_galeria'): ?>
+<!-- VISTA PRINCIPAL: GALERÍA EN MOVIMIENTO DE EXPEDIENTES POR AGENCIA -->
+<div class="container-fluid px-4 py-4">
+    <?php if ($mensaje): ?>
+        <div class="alert alert-success alert-dismissible fade show">
+            <i class="bi bi-check-circle-fill me-2"></i><?php echo $mensaje; ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    <?php endif; ?>
+    <?php if ($error): ?>
+        <div class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i><?php echo $error; ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    <?php endif; ?>
+
+    <div class="hero-box">
+        <div>
+            <div class="text-uppercase small text-warning fw-bold mb-1">
+                <i class="bi bi-folder2-open me-1"></i> COMPLIANCE · EXPEDIENTES DIGITALES
+            </div>
+            <h2 class="fw-bold mb-1 text-white">Selecciona una Agencia para abrir su Expediente</h2>
+            <p class="small text-secondary mb-0">
+                Cada agencia cuenta con su expediente independiente organizado en <strong>PLD (Documentos y Cursos)</strong> y <strong>ANTICORRUPCIÓN (Documentos y Cursos)</strong>.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3" id="btnToggleGaleria" onclick="togglePausaGaleria()">
+                <i class="bi bi-pause-fill me-1"></i> Pausar Galería
+            </button>
+            <input type="text" id="filtroAgenciaGaleria" class="form-control form-control-sm rounded-pill px-3" style="width:220px;" placeholder="Buscar agencia..." oninput="filtrarGridAgencias(this.value)">
+        </div>
+    </div>
+
+    <?php if (empty($agenciasConectadas)): ?>
+        <div class="alert alert-warning">
+            No hay agencias conectadas aún. Agrégalas en <a href="agencias.php" class="alert-link">Módulo Agencias</a>.
+        </div>
+    <?php else: ?>
+        <!-- CARRUSEL EN MOVIMIENTO CONTINUO -->
+        <div class="gallery-viewport mb-4" id="galeriaViewport">
+            <div class="gallery-track" id="galeriaTrack">
+                <?php
+                // Duplicamos el arreglo para lograr efecto de bucle continuo sin saltos
+                $listaLoop = (count($agenciasConectadas) > 1) ? array_merge($agenciasConectadas, $agenciasConectadas) : $agenciasConectadas;
+                foreach ($listaLoop as $idxLoop => $agData):
+                    $agKey = $agData['id'];
+                    $cPldDoc = $conteosArbol[$agKey]['PLD']['DOCUMENTOS'] ?? 0;
+                    $cPldCur = $conteosArbol[$agKey]['PLD']['CURSOS'] ?? 0;
+                    $cAntDoc = $conteosArbol[$agKey]['ANTICORRUPCION']['DOCUMENTOS'] ?? 0;
+                    $cAntCur = $conteosArbol[$agKey]['ANTICORRUPCION']['CURSOS'] ?? 0;
+                    $foto = !empty($agData['foto_url']) ? $agData['foto_url'] : '';
+                    $logo = !empty($agData['logo_url']) ? $agData['logo_url'] : '';
+                    $colorAg = !empty($agData['color']) ? $agData['color'] : '#2563eb';
+                ?>
+                <div class="expediente-card" onclick="window.location.href='?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS'">
+                    <div>
+                        <div class="expediente-cover" style="border-bottom: 2px solid <?php echo htmlspecialchars($colorAg); ?>;">
+                            <?php if ($foto): ?>
+                                <img src="<?php echo htmlspecialchars($foto); ?>" alt="<?php echo htmlspecialchars($agData['nombre']); ?>" class="bg-foto" onerror="this.style.display='none'">
+                            <?php else: ?>
+                                <i class="bi bi-building-fill-check display-3 text-secondary opacity-25"></i>
+                            <?php endif; ?>
+                            <div class="expediente-cover-overlay">
+                                <div class="expediente-logo-pill">
+                                    <?php if ($logo): ?>
+                                        <img src="<?php echo htmlspecialchars($logo); ?>" alt="Logo" onerror="this.outerHTML='<i class=\'bi bi-building text-dark fs-4\'></i>'">
+                                    <?php else: ?>
+                                        <i class="bi bi-building text-dark fs-4"></i>
+                                    <?php endif; ?>
+                                </div>
+                                <span class="badge bg-dark bg-opacity-75 text-info border border-info border-opacity-50" style="font-size:0.68rem;">
+                                    <i class="bi bi-globe me-1"></i><?php echo htmlspecialchars($agData['subdominio'] ?: $agData['cpanel'] ?: 'Conectada'); ?>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="p-3">
+                            <div class="text-warning fw-bold small mb-1"><i class="bi bi-folder-fill me-1"></i> EXPEDIENTE</div>
+                            <h5 class="fw-bold text-white mb-2 text-truncate"><?php echo htmlspecialchars(mb_strtoupper($agData['nombre'])); ?></h5>
+
+                            <div class="expediente-tree-mini mb-3">
+                                <div class="d-flex justify-content-between text-info fw-bold mb-1">
+                                    <span><i class="bi bi-arrow-return-right me-1"></i>PLD</span>
+                                    <span><?php echo $cPldDoc; ?> docs · <?php echo $cPldCur; ?> cursos</span>
+                                </div>
+                                <div class="d-flex justify-content-between text-info fw-bold">
+                                    <span><i class="bi bi-arrow-return-right me-1"></i>ANTICORRUPCIÓN</span>
+                                    <span><?php echo $cAntDoc; ?> docs · <?php echo $cAntCur; ?> cursos</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-3 pb-3">
+                        <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS" class="btn btn-gold btn-sm w-100 rounded-pill">
+                            Abrir Expediente <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+        <!-- DIRECTORIO RÁPIDO (FILTRABLE) -->
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h5 class="fw-bold text-light m-0"><i class="bi bi-grid-3x3-gap me-2 text-warning"></i>Todas las Agencias Conectadas</h5>
+            <span class="small text-secondary"><?php echo count($agenciasConectadas); ?> expediente(s) disponible(s)</span>
+        </div>
+        <div class="row g-3" id="gridAgenciasExpedientes">
+            <?php foreach ($agenciasConectadas as $agKey => $agData):
+                $cPldDoc = $conteosArbol[$agKey]['PLD']['DOCUMENTOS'] ?? 0;
+                $cPldCur = $conteosArbol[$agKey]['PLD']['CURSOS'] ?? 0;
+                $cAntDoc = $conteosArbol[$agKey]['ANTICORRUPCION']['DOCUMENTOS'] ?? 0;
+                $cAntCur = $conteosArbol[$agKey]['ANTICORRUPCION']['CURSOS'] ?? 0;
+            ?>
+            <div class="col-md-6 col-lg-4 col-xl-3 item-agencia-grid" data-nombre="<?php echo htmlspecialchars(strtolower($agData['nombre'] . ' ' . ($agData['subdominio'] ?? ''))); ?>">
+                <div class="item-card" style="cursor:pointer;" onclick="window.location.href='?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS'">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge bg-warning bg-opacity-25 text-warning border border-warning">
+                                <i class="bi bi-folder-fill me-1"></i> EXPEDIENTE
+                            </span>
+                            <span class="small text-info text-truncate ms-2" style="max-width:140px;"><?php echo htmlspecialchars($agData['subdominio'] ?? ''); ?></span>
+                        </div>
+                        <h6 class="fw-bold text-white mb-2"><?php echo htmlspecialchars(mb_strtoupper($agData['nombre'])); ?></h6>
+                        <div class="small text-secondary mb-3">
+                            <div><strong>PLD:</strong> <?php echo $cPldDoc; ?> docs · <?php echo $cPldCur; ?> cursos</div>
+                            <div><strong>Anticorrupción:</strong> <?php echo $cAntDoc; ?> docs · <?php echo $cAntCur; ?> cursos</div>
+                        </div>
+                    </div>
+                    <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS" class="btn btn-sm btn-outline-warning rounded-pill w-100">
+                        Entrar al Expediente <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</div>
+
+<?php else: ?>
 <div class="layout-compliance">
-    <!-- ÁRBOL LATERAL DE COMPLIANCE POR AGENCIA -->
+    <!-- ÁRBOL LATERAL DEL EXPEDIENTE DE LA AGENCIA -->
     <aside class="sidebar-tree">
-        <div class="tree-root-title">
-            <i class="bi bi-diagram-3-fill"></i> COMPLIANCE
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="tree-root-title m-0">
+                <i class="bi bi-diagram-3-fill"></i> COMPLIANCE
+            </div>
+            <a href="?agencia=_galeria" class="btn btn-xs btn-outline-warning rounded-pill px-2 py-1" style="font-size:0.72rem;">
+                <i class="bi bi-arrow-left me-1"></i> Galería
+            </a>
         </div>
 
         <?php if (empty($agenciasConectadas)): ?>
@@ -539,7 +783,9 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                 No hay agencias conectadas aún. Agrégalas en <a href="agencias.php" class="alert-link">Módulo Agencias</a>.
             </div>
         <?php else: ?>
-            <?php foreach ($agenciasConectadas as $agKey => $agData):
+            <?php
+            // Si estamos dentro del expediente de una agencia, mostramos primero su expediente abierto y debajo las demás
+            foreach ($agenciasConectadas as $agKey => $agData):
                 $esAgActiva = ($agenciaActiva === $agKey);
                 $cPldDoc = $conteosArbol[$agKey]['PLD']['DOCUMENTOS'] ?? 0;
                 $cPldCur = $conteosArbol[$agKey]['PLD']['CURSOS'] ?? 0;
@@ -558,6 +804,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                     </span>
                 </div>
 
+                <?php if ($esAgActiva || $agenciaActiva === '_avance' || $agenciaActiva === '_conexion'): ?>
                 <!-- PLD -->
                 <div class="tree-branch-group">
                     <div class="tree-branch-title">
@@ -591,6 +838,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         <span class="badge bg-secondary"><?php echo $cAntCur; ?></span>
                     </a>
                 </div>
+                <?php endif; ?>
             </div>
             <?php endforeach; ?>
         <?php endif; ?>
@@ -816,6 +1064,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         <?php endif; ?>
     </main>
 </div>
+<?php endif; ?>
 
 <!-- MODAL SUBIR DOCUMENTO O CURSO -->
 <?php if ($puedeCrear): ?>
@@ -946,6 +1195,26 @@ function abrirModalSubir(agencia, rama, sub) {
     toggleCamposCurso();
     const m = new bootstrap.Modal(document.getElementById('modalSubirCompliance'));
     m.show();
+}
+
+function togglePausaGaleria() {
+    const track = document.getElementById('galeriaTrack');
+    const btn = document.getElementById('btnToggleGaleria');
+    if (!track || !btn) return;
+    track.classList.toggle('paused');
+    if (track.classList.contains('paused')) {
+        btn.innerHTML = '<i class="bi bi-play-fill me-1"></i> Reanudar Galería';
+    } else {
+        btn.innerHTML = '<i class="bi bi-pause-fill me-1"></i> Pausar Galería';
+    }
+}
+
+function filtrarGridAgencias(q) {
+    const filtro = (q || '').toLowerCase().trim();
+    document.querySelectorAll('.item-agencia-grid').forEach(card => {
+        const nom = card.getAttribute('data-nombre') || '';
+        card.style.display = (filtro === '' || nom.includes(filtro)) ? '' : 'none';
+    });
 }
 </script>
 </body>
