@@ -562,6 +562,18 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         .gallery-track.paused {
             animation-play-state: paused;
         }
+        .gallery-viewport.search-mode {
+            mask-image: none;
+            -webkit-mask-image: none;
+            overflow: visible;
+        }
+        .gallery-track.search-mode {
+            animation: none !important;
+            transform: none !important;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
         @keyframes deslizarAgencias {
             0% { transform: translateX(0); }
             100% { transform: translateX(-50%); }
@@ -714,8 +726,10 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             <div class="gallery-track" id="galeriaTrack">
                 <?php
                 // Duplicamos el arreglo para lograr efecto de bucle continuo sin saltos
-                $listaLoop = (count($agenciasConectadas) > 1) ? array_merge($agenciasConectadas, $agenciasConectadas) : $agenciasConectadas;
+                $totalOrig = count($agenciasConectadas);
+                $listaLoop = ($totalOrig > 1) ? array_merge(array_values($agenciasConectadas), array_values($agenciasConectadas)) : array_values($agenciasConectadas);
                 foreach ($listaLoop as $idxLoop => $agData):
+                    $esDup = ($totalOrig > 1 && $idxLoop >= $totalOrig) ? '1' : '0';
                     $agKey = $agData['id'];
                     $cPldDoc = $conteosArbol[$agKey]['PLD']['DOCUMENTOS'] ?? 0;
                     $cPldCur = $conteosArbol[$agKey]['PLD']['CURSOS'] ?? 0;
@@ -725,7 +739,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                     $logo = !empty($agData['logo_url']) ? $agData['logo_url'] : '';
                     $colorAg = !empty($agData['color']) ? $agData['color'] : '#2563eb';
                 ?>
-                <div class="expediente-card" data-nombre="<?php echo htmlspecialchars(strtolower($agData['nombre'] . ' ' . ($agData['subdominio'] ?? ''))); ?>" onclick="window.location.href='?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS'">
+                <div class="expediente-card" data-dup="<?php echo $esDup; ?>" data-nombre="<?php echo htmlspecialchars(strtolower($agData['nombre'] . ' ' . ($agData['subdominio'] ?? ''))); ?>" onclick="window.location.href='?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS'">
                     <div>
                         <div class="expediente-cover" style="border-bottom: 3px solid <?php echo htmlspecialchars($colorAg); ?>;">
                             <?php if ($foto): ?>
@@ -1348,17 +1362,28 @@ function togglePausaGaleria() {
 
 function filtrarGridAgencias(q) {
     const filtro = (q || '').toLowerCase().trim();
+    const viewport = document.getElementById('galeriaViewport');
     const track = document.getElementById('galeriaTrack');
-    if (track) {
-        if (filtro !== '') {
-            track.classList.add('paused');
+    const buscando = (filtro !== '');
+
+    if (viewport && track) {
+        if (buscando) {
+            viewport.classList.add('search-mode');
+            track.classList.add('search-mode');
         } else {
-            track.classList.remove('paused');
+            viewport.classList.remove('search-mode');
+            track.classList.remove('search-mode');
         }
     }
+
     document.querySelectorAll('.expediente-card').forEach(card => {
         const nom = card.getAttribute('data-nombre') || '';
-        card.style.display = (filtro === '' || nom.includes(filtro)) ? '' : 'none';
+        const esDup = card.getAttribute('data-dup') === '1';
+        if (!buscando) {
+            card.style.display = '';
+        } else {
+            card.style.display = (!esDup && nom.includes(filtro)) ? '' : 'none';
+        }
     });
 }
 </script>
