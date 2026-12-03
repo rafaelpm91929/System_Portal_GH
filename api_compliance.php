@@ -1,5 +1,5 @@
 <?php
-// API de Compliance y Proxy con Portal Central GH (Portal Agencia)
+// API de Compliance y Proxy con Portal Central GH (Portal Agencia - Rama main)
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -14,9 +14,80 @@ if ($pdo) {
     asegurarTablaCompliance($pdo);
 }
 
-$action = $_GET['action'] ?? ($_POST['action'] ?? 'listar');
+function obtenerIdentidadAgenciaLocal($pdo) {
+    $dominio = $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? '');
+    $clave = '';
+    $nombre = $_SESSION['agencia'] ?? '';
+    $token = '';
 
-// 1. STREAM SEGURO DE ARCHIVO O IMAGEN
+    if ($pdo) {
+        try {
+            $stmt = $pdo->query("SELECT clave, nombre, subdominio, cpanel, token, local_api_token FROM agencias ORDER BY id ASC LIMIT 1");
+            $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : null;
+            if ($row) {
+                if (!empty($row['nombre'])) $nombre = trim($row['nombre']);
+                if (!empty($row['clave'])) $clave = trim($row['clave']);
+                if (!empty($row['subdominio'])) $dominio = trim($row['subdominio']);
+                elseif (!empty($row['cpanel']) && empty($dominio)) $dominio = trim($row['cpanel']);
+                if (!empty($row['token'])) $token = trim($row['token']);
+                elseif (!empty($row['local_api_token'])) $token = trim($row['local_api_token']);
+            }
+        } catch (Throwable $e) {}
+    }
+
+    if ($clave === '' && $nombre !== '') {
+        $clave = preg_replace('/[^a-z0-9]/', '', strtolower($nombre));
+    }
+
+    return [
+        'dominio' => $dominio,
+        'agencia_clave' => $clave,
+        'agencia_nombre' => $nombre,
+        'agencia_token' => $token
+    ];
+}
+
+function llamarCentralCompliance($url, $postData = null) {
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        $opts = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_USERAGENT      => 'PortalAgenciaCompliance/2.0'
+        ];
+        if ($postData !== null) {
+            $opts[CURLOPT_POST] = true;
+            $opts[CURLOPT_POSTFIELDS] = http_build_query($postData);
+        }
+        curl_setopt_array($ch, $opts);
+        $resp = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($code === 200 && $resp !== false) {
+            return $resp;
+        }
+    }
+    $httpOpts = ['timeout' => 12, 'header' => "User-Agent: PortalAgenciaCompliance/2.0\r\n"];
+    if ($postData !== null) {
+        $httpOpts['method'] = 'POST';
+        $httpOpts['header'] .= "Content-Type: application/x-www-form-urlencoded\r\n";
+        $httpOpts['content'] = http_build_query($postData);
+    }
+    $ctx = stream_context_create([
+        'http' => $httpOpts,
+        'ssl' => ['verify_peer' => false, 'verify_peer_name' => false]
+    ]);
+    return @file_get_contents($url, false, $ctx);
+}
+
+$action = $_GET['action'] ?? ($_POST['action'] ?? 'listar');
+$identidad = obtenerIdentidadAgenciaLocal($pdo);
+
+// 1. STREAM SEGURO DE ARCHIVO O VIDEO (SOLO DE SU PROPIA AGENCIA)
 if ($action === 'stream_archivo') {
     if (!isset($_SESSION['usuario_id'])) {
         http_response_code(403);
@@ -30,175 +101,111 @@ if ($action === 'stream_archivo') {
         die("Documento no encontrado.");
     }
 
-    $filePath = null;
-    $mimeType = 'application/octet-stream';
-    $fileName = 'documento_' . $id;
-
-    // A. Verificar existencia local en primer orden
-    if ($pdo) {
-        try {
-            $stmt = $pdo->prepare("SELECT archivo_url, imagen_url, archivo_tipo, titulo FROM compliance_documentos WHERE id = ? LIMIT 1");
-            $stmt->execute([$id]);
-            $doc = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if ($doc) {
-                $campoRuta = ($campo === 'imagen' && !empty($doc['imagen_url'])) ? $doc['imagen_url'] : $doc['archivo_url'];
-                if (!empty($campoRuta)) {
-                    $posPath = __DIR__ . '/' . $campoRuta;
-                    if (file_exists($posPath)) {
-                        $filePath = $posPath;
-                    } else {
-                        $altPath = __DIR__ . '/uploads/compliance/' . basename($campoRuta);
-                        if (file_exists($altPath)) {
-                            $filePath = $altPath;
-                        }
-                    }
-                }
-                $ext = strtolower(pathinfo($filePath ?: $campoRuta, PATHINFO_EXTENSION));
-                $mimes = [
-                    'pdf'  => 'application/pdf',
-                    'svg'  => 'image/svg+xml',
-                    'png'  => 'image/png',
-                    'jpg'  => 'image/jpeg',
-                    'jpeg' => 'image/jpeg',
-                    'webp' => 'image/webp',
-                    'gif'  => 'image/gif',
-                    'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                    'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                ];
-                $mimeType = $mimes[$ext] ?? 'application/octet-stream';
-                $fileName = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $doc['titulo']) . '.' . ($ext ?: 'pdf');
-            }
-        } catch (Throwable $e) {}
-    }
-
-    if ($filePath && file_exists($filePath)) {
-        header('Content-Type: ' . $mimeType);
-        header('Content-Length: ' . filesize($filePath));
-        $extF = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
-        $disposition = in_array($extF, ['pdf', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'gif']) ? 'inline' : 'attachment';
-        header('Content-Disposition: ' . $disposition . '; filename="' . $fileName . '"');
-        header('Cache-Control: private, max-age=3600');
-        readfile($filePath);
-        exit();
-    }
-
-    // B. Proxy a Portal Central GH si no existe en local
-    $urlCentral = 'https://portal.grupohuerta.mx/api_compliance.php?action=stream_archivo&id=' . $id . '&campo=' . urlencode($campo) . '&token=GH_COMPLIANCE_SEGURA_2026';
-    $fileBytes = false;
-
-    // 1. Intentar con cURL (compatible con cualquier cPanel sin depender de allow_url_fopen)
-    if (function_exists('curl_init')) {
-        $ch = curl_init($urlCentral);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_TIMEOUT        => 30,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
-            CURLOPT_USERAGENT      => 'PortalAgenciaComplianceStream/1.0'
-        ]);
-        $fileBytes = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        if ($httpCode !== 200 || strlen($fileBytes) < 10) {
-            $fileBytes = false;
-        }
-    }
-
-    // 2. Fallback a file_get_contents
-    if ($fileBytes === false) {
-        $ctx = stream_context_create([
-            'http' => [
-                'timeout' => 15,
-                'header'  => "User-Agent: PortalAgenciaComplianceStream/1.0\r\n"
-            ],
-            'ssl' => [
-                'verify_peer' => false,
-                'verify_peer_name' => false
-            ]
-        ]);
-        $fileBytes = @file_get_contents($urlCentral, false, $ctx);
-    }
+    $qs = http_build_query([
+        'action' => 'stream_archivo',
+        'id' => $id,
+        'campo' => $campo,
+        'token' => 'GH_COMPLIANCE_SEGURA_2026',
+        'dominio' => $identidad['dominio'],
+        'agencia_clave' => $identidad['agencia_clave'],
+        'agencia_nombre' => $identidad['agencia_nombre'],
+        'agencia_token' => $identidad['agencia_token']
+    ]);
+    $urlCentral = 'https://portal.grupohuerta.mx/api_compliance.php?' . $qs;
+    $fileBytes = llamarCentralCompliance($urlCentral);
 
     if ($fileBytes !== false && strlen($fileBytes) > 10) {
-        $ext = ($campo === 'imagen') ? 'svg' : 'pdf';
+        $ext = strtolower($_GET['ext'] ?? (($campo === 'imagen') ? 'svg' : 'pdf'));
         $mimes = [
             'pdf' => 'application/pdf',
             'svg' => 'image/svg+xml',
             'png' => 'image/png',
-            'jpg' => 'image/jpeg'
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'mp4' => 'video/mp4',
+            'webm' => 'video/webm',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
         ];
         header('Content-Type: ' . ($mimes[$ext] ?? 'application/octet-stream'));
         header('Content-Length: ' . strlen($fileBytes));
-        header('Content-Disposition: inline; filename="' . $fileName . '"');
+        $disposition = in_array($ext, ['pdf', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'mp4', 'webm']) ? 'inline' : 'attachment';
+        header('Content-Disposition: ' . $disposition . '; filename="compliance_' . $id . '.' . $ext . '"');
         header('Cache-Control: private, max-age=3600');
         echo $fileBytes;
         exit();
     }
 
     http_response_code(404);
-    die("Archivo no disponible en el servidor ni en Portal Central GH.");
+    die("Archivo no disponible para esta agencia en Portal Central GH.");
 }
 
-// 2. LISTADO JSON CENTRAL
+// 2. LISTADO JSON FILTRADO PARA ESTA AGENCIA
 if ($action === 'listar') {
     header('Content-Type: application/json; charset=utf-8');
-
-    // Intentar consultar Portal Central GH
-    $urlCentral = 'https://portal.grupohuerta.mx/api_compliance.php?action=listar';
-    $ctx = stream_context_create([
-        'http' => [
-            'timeout' => 6,
-            'header'  => "User-Agent: PortalAgenciaCompliance/1.0\r\n"
-        ],
-        'ssl' => [
-            'verify_peer' => false,
-            'verify_peer_name' => false
-        ]
+    $qs = http_build_query([
+        'action' => 'listar',
+        'token' => 'GH_COMPLIANCE_SEGURA_2026',
+        'dominio' => $identidad['dominio'],
+        'agencia_clave' => $identidad['agencia_clave'],
+        'agencia_nombre' => $identidad['agencia_nombre'],
+        'agencia_token' => $identidad['agencia_token']
     ]);
-
-    $resp = @file_get_contents($urlCentral, false, $ctx);
+    $resp = llamarCentralCompliance('https://portal.grupohuerta.mx/api_compliance.php?' . $qs);
     if ($resp) {
-        $data = json_decode($resp, true);
-        if (!empty($data['exito'])) {
-            echo $resp;
-            exit();
-        }
+        echo $resp;
+        exit();
+    }
+    echo json_encode(['exito' => false, 'error' => 'No se pudo conectar con Portal Central GH (portal.grupohuerta.mx)']);
+    exit();
+}
+
+// 3. REGISTRAR COMPLETADO DE CURSO (LOCAL + CENTRAL GH)
+if ($action === 'registrar_curso' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!isset($_SESSION['usuario_id'])) {
+        http_response_code(403);
+        echo json_encode(['exito' => false, 'error' => 'Sesión no válida']);
+        exit();
     }
 
-    // Fallback local
-    if ($pdo) {
+    $cursoId = intval($_POST['curso_id'] ?? 0);
+    $cursoTitulo = trim($_POST['curso_titulo'] ?? '');
+    $calificacion = intval($_POST['calificacion'] ?? 100);
+    $respuestas = $_POST['respuestas_json'] ?? '';
+    $usrId = intval($_SESSION['usuario_id']);
+    $usrNom = $_SESSION['usuario_nombre'] ?? ($_SESSION['nombre'] ?? 'Colaborador');
+    $usrLog = $_SESSION['usuario_login'] ?? ($_SESSION['usuario'] ?? 'usuario');
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+
+    if ($pdo && $cursoId > 0) {
         try {
-            $stmtF = $pdo->query("SELECT * FROM compliance_documentos WHERE tipo = 'formato' AND estatus = 1 ORDER BY codigo ASC, id DESC");
-            $formatos = $stmtF ? $stmtF->fetchAll(PDO::FETCH_ASSOC) : [];
-
-            $stmtM = $pdo->query("SELECT * FROM compliance_documentos WHERE tipo = 'manual' AND estatus = 1 ORDER BY codigo ASC, id DESC");
-            $manuales = $stmtM ? $stmtM->fetchAll(PDO::FETCH_ASSOC) : [];
-
-            $stmtA = $pdo->query("SELECT * FROM compliance_documentos WHERE tipo = 'aviso' AND estatus = 1 ORDER BY id DESC");
-            $avisos = $stmtA ? $stmtA->fetchAll(PDO::FETCH_ASSOC) : [];
-            foreach ($avisos as &$av) {
-                $av['fondo_cls'] = obtenerClaseFondoAviso($av);
-                $imgExt = strtolower(pathinfo($av['imagen_url'] ?? '', PATHINFO_EXTENSION));
-                $av['es_fisica'] = !empty($av['imagen_url']) && in_array($imgExt, ['jpg', 'jpeg', 'png', 'webp', 'gif']) && (strpos($av['imagen_url'], 'aviso_card_') === false);
-            }
-            unset($av);
-
-            echo json_encode([
-                'exito' => true,
-                'total_formatos' => count($formatos),
-                'total_manuales' => count($manuales),
-                'total_avisos' => count($avisos),
-                'formatos' => $formatos,
-                'manuales' => $manuales,
-                'avisos' => $avisos,
-                'origen' => 'local_fallback'
-            ], JSON_UNESCAPED_UNICODE);
-            exit();
+            $st = $pdo->prepare("INSERT INTO compliance_cursos_progreso (curso_id, curso_titulo, agencia_clave, agencia_nombre, usuario_id, usuario_nombre, usuario_login, calificacion, completado, respuestas_json, ip, origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)");
+            $st->execute([$cursoId, $cursoTitulo, $identidad['agencia_clave'], $identidad['agencia_nombre'], $usrId, $usrNom, $usrLog, $calificacion, $respuestas, $ip, $identidad['dominio']]);
         } catch (Throwable $e) {}
     }
 
-    echo json_encode(['exito' => false, 'error' => 'No disponible']);
+    $respCentral = llamarCentralCompliance('https://portal.grupohuerta.mx/api_compliance.php?action=registrar_curso', [
+        'token' => 'GH_COMPLIANCE_SEGURA_2026',
+        'dominio' => $identidad['dominio'],
+        'agencia_clave' => $identidad['agencia_clave'],
+        'agencia_nombre' => $identidad['agencia_nombre'],
+        'agencia_token' => $identidad['agencia_token'],
+        'curso_id' => $cursoId,
+        'curso_titulo' => $cursoTitulo,
+        'usuario_id' => $usrId,
+        'usuario_nombre' => $usrNom,
+        'usuario_login' => $usrLog,
+        'calificacion' => $calificacion,
+        'respuestas_json' => $respuestas,
+        'ip' => $ip,
+        'origen' => $identidad['dominio']
+    ]);
+
+    echo $respCentral ?: json_encode(['exito' => true, 'mensaje' => 'Curso guardado localmente']);
     exit();
 }
+
+echo json_encode(['exito' => false, 'error' => 'Acción no válida']);
