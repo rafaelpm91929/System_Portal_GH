@@ -208,4 +208,42 @@ if ($action === 'registrar_curso' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     exit();
 }
 
+// 4. ENVIAR COMENTARIO O NOTIFICACIÓN A COMPLIANCE CENTRAL GH
+if ($action === 'enviar_comentario' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!isset($_SESSION['usuario_id'])) {
+        http_response_code(403);
+        echo json_encode(['exito' => false, 'error' => 'Sesión no válida']);
+        exit();
+    }
+    $msg = trim($_POST['mensaje'] ?? '');
+    if ($msg === '') {
+        echo json_encode(['exito' => false, 'error' => 'Escribe un comentario antes de enviar.']);
+        exit();
+    }
+    $usrNom = $_SESSION['usuario_nombre'] ?? ($_SESSION['nombre'] ?? 'Colaborador');
+    $usrLog = $_SESSION['usuario_login'] ?? ($_SESSION['usuario'] ?? 'usuario');
+
+    if ($pdo) {
+        try {
+            $st = $pdo->prepare("INSERT INTO compliance_comentarios (agencia_clave, agencia_nombre, usuario_nombre, usuario_login, mensaje, estado) VALUES (?, ?, ?, ?, ?, 'Pendiente')");
+            $st->execute([$identidad['agencia_clave'], $identidad['agencia_nombre'], $usrNom, $usrLog, $msg]);
+        } catch (Throwable $e) {}
+    }
+
+    $respCentral = llamarCentralCompliance('https://portal.grupohuerta.mx/api_compliance.php?action=enviar_comentario', [
+        'token' => 'GH_COMPLIANCE_SEGURA_2026',
+        'dominio' => $identidad['dominio'],
+        'agencia_clave' => $identidad['agencia_clave'],
+        'agencia_nombre' => $identidad['agencia_nombre'],
+        'agencia_token' => $identidad['agencia_token'],
+        'usuario_nombre' => $usrNom,
+        'usuario_login' => $usrLog,
+        'mensaje' => $msg
+    ]);
+
+    echo $respCentral ?: json_encode(['exito' => true, 'mensaje' => 'Comentario registrado localmente']);
+    exit();
+}
+
 echo json_encode(['exito' => false, 'error' => 'Acción no válida']);

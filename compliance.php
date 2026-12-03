@@ -288,6 +288,9 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
         <span class="badge bg-white text-primary ms-2" style="font-size:0.7rem;">Solo Consulta y Cursos</span>
     </div>
     <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-light text-primary fw-bold rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalEnviarComentario">
+            <i class="bi bi-chat-dots me-1"></i> Enviar Comentario
+        </button>
         <span class="small text-white text-opacity-75 d-none d-md-inline">
             <i class="bi bi-person-circle me-1"></i><?php echo htmlspecialchars($nombreUsuario); ?>
         </span>
@@ -570,6 +573,56 @@ function enviarCursoCompletado() {
         })
         .catch(() => alert('Error de red al registrar el curso.'));
 }
+
+function enviarComentarioCentral() {
+    const txt = document.getElementById('txtComentarioAgencia').value.trim();
+    const box = document.getElementById('comentarioResultadoMsg');
+    if (!txt) {
+        alert('Escribe tu comentario o duda antes de enviar.');
+        return;
+    }
+    const fd = new FormData();
+    fd.append('action', 'enviar_comentario');
+    fd.append('mensaje', txt);
+    fetch('api_compliance.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            box.classList.remove('d-none', 'alert-danger', 'alert-success');
+            if (res.exito) {
+                box.classList.add('alert-success');
+                box.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Comentario enviado a Compliance Central.';
+                document.getElementById('txtComentarioAgencia').value = '';
+                setTimeout(() => bootstrap.Modal.getInstance(document.getElementById('modalEnviarComentario')).hide(), 1200);
+            } else {
+                box.classList.add('alert-danger');
+                box.textContent = res.error || 'No se pudo enviar el comentario.';
+            }
+        })
+        .catch(() => alert('Error de red al enviar comentario.'));
+}
 </script>
+
+<!-- MODAL ENVIAR COMENTARIO A CENTRAL GH -->
+<div class="modal fade" id="modalEnviarComentario" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header border-light-subtle bg-primary bg-opacity-10">
+                <h5 class="modal-title text-primary fw-bold"><i class="bi bi-chat-dots me-2"></i>Comentario a Compliance Central</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-secondary mb-2">Envía una duda, aviso o comentario sobre formatos o cursos al equipo de Compliance en Grupo Huerta.</p>
+                <textarea id="txtComentarioAgencia" class="form-control" rows="4" placeholder="Escribe tu mensaje aquí..."></textarea>
+                <div id="comentarioResultadoMsg" class="alert d-none mt-3 mb-0"></div>
+            </div>
+            <div class="modal-footer border-light-subtle">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-blue" onclick="enviarComentarioCentral()">
+                    <i class="bi bi-send me-1"></i> Enviar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 </body>
 </html>

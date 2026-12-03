@@ -824,6 +824,17 @@ function asegurarTablaCompliance($pdo = null) {
                     origen TEXT DEFAULT 'Portal Agencia',
                     fecha_completado DATETIME DEFAULT CURRENT_TIMESTAMP
                 );
+
+                CREATE TABLE IF NOT EXISTS compliance_comentarios (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    agencia_clave TEXT NOT NULL,
+                    agencia_nombre TEXT NOT NULL,
+                    usuario_nombre TEXT NOT NULL,
+                    usuario_login TEXT NOT NULL,
+                    mensaje TEXT NOT NULL,
+                    estado TEXT DEFAULT 'Pendiente',
+                    creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+                );
             ");
         } else {
             $pdo->exec("
@@ -895,6 +906,19 @@ function asegurarTablaCompliance($pdo = null) {
                     INDEX `idx_cur_id` (`curso_id`),
                     INDEX `idx_cur_ag` (`agencia_clave`),
                     INDEX `idx_cur_usr` (`usuario_login`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+                CREATE TABLE IF NOT EXISTS `compliance_comentarios` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `agencia_clave` VARCHAR(100) NOT NULL,
+                    `agencia_nombre` VARCHAR(150) NOT NULL,
+                    `usuario_nombre` VARCHAR(150) NOT NULL,
+                    `usuario_login` VARCHAR(100) NOT NULL,
+                    `mensaje` TEXT NOT NULL,
+                    `estado` VARCHAR(30) DEFAULT 'Pendiente',
+                    `creado_en` DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    INDEX `idx_com_ag` (`agencia_clave`),
+                    INDEX `idx_com_est` (`estado`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
             ");
         }
