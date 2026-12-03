@@ -134,6 +134,36 @@ if ($pdo) {
 }
 
 $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
+
+// Construir listado de notificaciones recientes de la agencia (documentos, políticas, formatos, cursos)
+$notificacionesAgencia = [];
+$todosAgItems = $dataJson['items'] ?? array_merge(
+    $arbol['PLD']['DOCUMENTOS'] ?? [],
+    $arbol['PLD']['CURSOS'] ?? [],
+    $arbol['ANTICORRUPCION']['DOCUMENTOS'] ?? [],
+    $arbol['ANTICORRUPCION']['CURSOS'] ?? []
+);
+usort($todosAgItems, function($a, $b) {
+    return intval($b['id'] ?? 0) <=> intval($a['id'] ?? 0);
+});
+foreach (array_slice($todosAgItems, 0, 20) as $agIt) {
+    $t = strtolower(trim($agIt['tipo'] ?? 'documento'));
+    $pref = 'Se subió un documento: ';
+    if ($t === 'curso') $pref = 'Se subió un curso: ';
+    elseif ($t === 'politica') $pref = 'Se subió una política: ';
+    elseif ($t === 'formato') $pref = 'Se subió un formato: ';
+    elseif ($t === 'manual') $pref = 'Se subió un manual: ';
+    elseif ($t === 'aviso') $pref = 'Se publicó un aviso: ';
+
+    $notificacionesAgencia[] = [
+        'id' => intval($agIt['id'] ?? 0),
+        'tipo' => strtoupper($t),
+        'mensaje' => $pref . ($agIt['titulo'] ?? ''),
+        'rama' => strtoupper($agIt['rama'] ?? 'PLD'),
+        'subseccion' => strtoupper($agIt['subseccion'] ?? 'DOCUMENTOS'),
+        'fecha' => $agIt['fecha_publicacion'] ?? substr((string)($agIt['creado_en'] ?? ''), 0, 10)
+    ];
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -338,9 +368,27 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
             </div>
         </div>
 
-        <div class="mt-3 p-2 rounded border border-primary border-opacity-25 bg-primary bg-opacity-10 small text-dark">
-            <i class="bi bi-lock-fill text-primary me-1"></i>
-            Contenido administrado centralmente en <strong>portal.grupohuerta.mx</strong>. Solo visualizas la información de tu agencia.
+        <!-- NOTIFICACIONES / NOVEDADES DE LA AGENCIA -->
+        <div class="mt-3 p-3 rounded-3 border border-primary border-opacity-25 bg-white shadow-sm" id="panelNotifAgencia">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold text-primary small"><i class="bi bi-bell-fill me-1"></i>Novedades</span>
+                <span class="badge bg-primary rounded-pill" id="notifPendientesBadge" style="font-size:0.68rem;">0</span>
+            </div>
+            <div id="notifMensajeBox" class="p-2 rounded bg-primary bg-opacity-10 border border-primary border-opacity-25 small text-dark mb-2" style="min-height: 68px;">
+                Sin novedades nuevas.
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-circle" style="width:28px; height:28px; padding:0;" onclick="cambiarNotif(-1)" title="Anterior">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <span class="small text-secondary fw-semibold" id="notifContadorTxt">0 / 0</span>
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-circle" style="width:28px; height:28px; padding:0;" onclick="cambiarNotif(1)" title="Siguiente">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+            <button type="button" class="btn btn-sm btn-blue w-100 rounded-pill" id="btnMarcarNotifLeida" onclick="marcarNotifLeida()">
+                <i class="bi bi-check2-circle me-1"></i> Marcar como leído
+            </button>
         </div>
     </aside>
 
@@ -819,6 +867,78 @@ function enviarBitacoraLectura(tiempoSeg, vioCompleto) {
         })
         .catch(() => {});
 }
+
+// CARRUSEL DE NOTIFICACIONES EN BARRA LATERAL
+const notifTodas = <?php echo json_encode($notificacionesAgencia, JSON_UNESCAPED_UNICODE); ?>;
+const notifStorageKey = 'comp_notif_leidas_' + <?php echo json_encode($loginUsuario . '_' . $agenciaClave); ?>;
+let notifIdx = 0;
+
+function obtenerNotifLeidas() {
+    try {
+        return JSON.parse(localStorage.getItem(notifStorageKey) || '[]');
+    } catch (e) { return []; }
+}
+
+function obtenerNotifNoLeidas() {
+    const leidas = obtenerNotifLeidas();
+    return notifTodas.filter(n => !leidas.includes(n.id));
+}
+
+function renderNotifActual() {
+    const lista = obtenerNotifNoLeidas();
+    const box = document.getElementById('notifMensajeBox');
+    const badge = document.getElementById('notifPendientesBadge');
+    const cont = document.getElementById('notifContadorTxt');
+    const btnLeida = document.getElementById('btnMarcarNotifLeida');
+    if (!box || !badge || !cont || !btnLeida) return;
+
+    badge.textContent = lista.length;
+    if (lista.length === 0) {
+        box.innerHTML = '<div class="text-secondary text-center py-2"><i class="bi bi-check-circle text-success me-1"></i>Todo leído por ahora.</div>';
+        cont.textContent = '0 / 0';
+        btnLeida.disabled = true;
+        return;
+    }
+
+    if (notifIdx >= lista.length) notifIdx = 0;
+    if (notifIdx < 0) notifIdx = lista.length - 1;
+    const actual = lista[notifIdx];
+    const ramaLbl = actual.rama === 'ANTICORRUPCION' ? 'Anticorrupción' : 'PLD';
+    const urlDestino = `?rama=${encodeURIComponent(actual.rama)}&sub=${encodeURIComponent(actual.subseccion)}`;
+
+    box.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="badge bg-primary" style="font-size:0.65rem;">${ramaLbl} · ${actual.subseccion}</span>
+            <span class="text-secondary" style="font-size:0.68rem;">${actual.fecha || ''}</span>
+        </div>
+        <a href="${urlDestino}" class="text-dark text-decoration-none fw-semibold d-block" style="line-height:1.35;">
+            ${actual.mensaje}
+        </a>
+    `;
+    cont.textContent = `${notifIdx + 1} / ${lista.length}`;
+    btnLeida.disabled = false;
+}
+
+function cambiarNotif(delta) {
+    const lista = obtenerNotifNoLeidas();
+    if (lista.length === 0) return;
+    notifIdx = (notifIdx + delta + lista.length) % lista.length;
+    renderNotifActual();
+}
+
+function marcarNotifLeida() {
+    const lista = obtenerNotifNoLeidas();
+    if (lista.length === 0) return;
+    const actual = lista[notifIdx];
+    const leidas = obtenerNotifLeidas();
+    if (!leidas.includes(actual.id)) {
+        leidas.push(actual.id);
+        localStorage.setItem(notifStorageKey, JSON.stringify(leidas));
+    }
+    renderNotifActual();
+}
+
+document.addEventListener('DOMContentLoaded', renderNotifActual);
 </script>
 </body>
 </html>
