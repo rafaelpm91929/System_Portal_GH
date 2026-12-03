@@ -355,6 +355,7 @@ if ($action === 'registrar_curso' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $usuarioNombre = trim($_POST['usuario_nombre'] ?? ($_SESSION['usuario_nombre'] ?? 'Colaborador'));
     $usuarioLogin  = trim($_POST['usuario_login'] ?? ($_SESSION['usuario_login'] ?? 'usuario'));
     $calificacion  = intval($_POST['calificacion'] ?? 100);
+    $tiempoSeg     = max(0, intval($_POST['tiempo_segundos'] ?? 0));
     $respuestas    = $_POST['respuestas_json'] ?? '';
     $ip            = trim($_POST['ip'] ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
     $origen        = trim($_POST['origen'] ?? ($dominioReq ?: 'Portal Agencia'));
@@ -381,11 +382,11 @@ if ($action === 'registrar_curso' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $existeId = $stEx->fetchColumn();
 
         if ($existeId) {
-            $stUp = $pdo->prepare("UPDATE compliance_cursos_progreso SET calificacion = ?, completado = 1, respuestas_json = ?, ip = ?, origen = ?, fecha_completado = CURRENT_TIMESTAMP WHERE id = ?");
-            $stUp->execute([$calificacion, $respuestas, $ip, $origen, $existeId]);
+            $stUp = $pdo->prepare("UPDATE compliance_cursos_progreso SET calificacion = ?, tiempo_segundos = ?, completado = 1, respuestas_json = ?, ip = ?, origen = ?, fecha_completado = CURRENT_TIMESTAMP WHERE id = ?");
+            $stUp->execute([$calificacion, $tiempoSeg, $respuestas, $ip, $origen, $existeId]);
         } else {
-            $stIn = $pdo->prepare("INSERT INTO compliance_cursos_progreso (curso_id, curso_titulo, agencia_clave, agencia_nombre, usuario_id, usuario_nombre, usuario_login, calificacion, completado, respuestas_json, ip, origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)");
-            $stIn->execute([$cursoId, $cursoTitulo, $agClave, $agNombre, $usuarioId, $usuarioNombre, $usuarioLogin, $calificacion, $respuestas, $ip, $origen]);
+            $stIn = $pdo->prepare("INSERT INTO compliance_cursos_progreso (curso_id, curso_titulo, agencia_clave, agencia_nombre, usuario_id, usuario_nombre, usuario_login, calificacion, tiempo_segundos, completado, respuestas_json, ip, origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)");
+            $stIn->execute([$cursoId, $cursoTitulo, $agClave, $agNombre, $usuarioId, $usuarioNombre, $usuarioLogin, $calificacion, $tiempoSeg, $respuestas, $ip, $origen]);
         }
 
         echo json_encode(['exito' => true, 'mensaje' => 'Progreso de curso registrado en Portal Central GH']);
@@ -409,19 +410,36 @@ if ($action === 'registrar_lectura' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
-    $docId    = intval($_POST['documento_id'] ?? 0);
-    $docTit   = trim($_POST['documento_titulo'] ?? '');
-    $usrId    = intval($_POST['usuario_id'] ?? ($_SESSION['usuario_id'] ?? 0));
-    $usrNom   = trim($_POST['usuario_nombre'] ?? ($_SESSION['usuario_nombre'] ?? 'Colaborador'));
-    $usrLog   = trim($_POST['usuario_login'] ?? ($_SESSION['usuario_login'] ?? 'usuario'));
-    $agencia  = trim($_POST['agencia'] ?? ($agenciaNomReq ?: 'Agencia'));
-    $ip       = trim($_POST['ip'] ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
-    $origen   = trim($_POST['origen'] ?? ($dominioReq ?: 'Portal Agencia'));
+    $docId       = intval($_POST['documento_id'] ?? 0);
+    $docTit      = trim($_POST['documento_titulo'] ?? '');
+    $usrId       = intval($_POST['usuario_id'] ?? ($_SESSION['usuario_id'] ?? 0));
+    $usrNom      = trim($_POST['usuario_nombre'] ?? ($_SESSION['usuario_nombre'] ?? 'Colaborador'));
+    $usrLog      = trim($_POST['usuario_login'] ?? ($_SESSION['usuario_login'] ?? 'usuario'));
+    $agenciaRes  = resolverAgenciaCompliance($CATALOGO_AGENCIAS, $dominioReq, $agenciaClaveReq, $agenciaNomReq, $agenciaTokReq);
+    $agClave     = $agenciaRes['id'] ?? ($agenciaClaveReq ?: '');
+    $agencia     = $agenciaRes['nombre'] ?? trim($_POST['agencia'] ?? ($agenciaNomReq ?: 'Agencia'));
+    $tiempoSeg   = max(0, intval($_POST['tiempo_segundos'] ?? 0));
+    $vioCompleto = intval($_POST['vio_completo'] ?? 0) ? 1 : 0;
+    $porcVisto   = max(0, min(100, intval($_POST['porcentaje_visto'] ?? ($vioCompleto ? 100 : 0))));
+    $lecturaId   = intval($_POST['lectura_id'] ?? 0);
+    $ip          = trim($_POST['ip'] ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
+    $origen      = trim($_POST['origen'] ?? ($dominioReq ?: 'Portal Agencia'));
 
     try {
-        $st = $pdo->prepare("INSERT INTO compliance_lecturas (documento_id, documento_titulo, usuario_id, usuario_nombre, usuario_login, agencia, ip, origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        $st->execute([$docId, $docTit, $usrId, $usrNom, $usrLog, $agencia, $ip, $origen]);
-        echo json_encode(['exito' => true]);
+        if ($docTit === '' && $docId > 0) {
+            $stT = $pdo->prepare("SELECT titulo FROM compliance_documentos WHERE id = ? LIMIT 1");
+            $stT->execute([$docId]);
+            $docTit = $stT->fetchColumn() ?: ('Documento #' . $docId);
+        }
+        if ($lecturaId > 0) {
+            $stUp = $pdo->prepare("UPDATE compliance_lecturas SET tiempo_segundos = ?, vio_completo = CASE WHEN vio_completo = 1 THEN 1 ELSE ? END, porcentaje_visto = CASE WHEN ? > porcentaje_visto THEN ? ELSE porcentaje_visto END, fecha_lectura = CURRENT_TIMESTAMP WHERE id = ?");
+            $stUp->execute([$tiempoSeg, $vioCompleto, $porcVisto, $porcVisto, $lecturaId]);
+            echo json_encode(['exito' => true, 'lectura_id' => $lecturaId]);
+        } else {
+            $st = $pdo->prepare("INSERT INTO compliance_lecturas (documento_id, documento_titulo, usuario_id, usuario_nombre, usuario_login, agencia_clave, agencia, tiempo_segundos, vio_completo, porcentaje_visto, ip, origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $st->execute([$docId, $docTit, $usrId, $usrNom, $usrLog, $agClave, $agencia, $tiempoSeg, $vioCompleto, $porcVisto, $ip, $origen]);
+            echo json_encode(['exito' => true, 'lectura_id' => (int)$pdo->lastInsertId()]);
+        }
         exit();
     } catch (Throwable $e) {
         echo json_encode(['exito' => false, 'error' => $e->getMessage()]);

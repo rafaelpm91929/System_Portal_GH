@@ -282,8 +282,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
 // =============================================================================
 $todosItems = [];
 $progresoCursos = [];
+$lecturasDocs = [];
 $comentariosAgencias = [];
 $conteosArbol = [];
+
+function formatearDuracionCompliance($seg) {
+    $seg = max(0, intval($seg));
+    if ($seg < 60) return $seg . 's';
+    $m = floor($seg / 60);
+    $s = $seg % 60;
+    return $m . 'm ' . str_pad((string)$s, 2, '0', STR_PAD_LEFT) . 's';
+}
 
 foreach ($agenciasConectadas as $k => $agInfo) {
     $conteosArbol[$k] = [
@@ -314,6 +323,9 @@ if ($pdo) {
 
         $stmtProg = $pdo->query("SELECT * FROM compliance_cursos_progreso ORDER BY fecha_completado DESC LIMIT 200");
         $progresoCursos = $stmtProg ? $stmtProg->fetchAll(PDO::FETCH_ASSOC) : [];
+
+        $stmtLec = $pdo->query("SELECT * FROM compliance_lecturas ORDER BY fecha_lectura DESC LIMIT 300");
+        $lecturasDocs = $stmtLec ? $stmtLec->fetchAll(PDO::FETCH_ASSOC) : [];
 
         $stmtCom = $pdo->query("SELECT * FROM compliance_comentarios ORDER BY CASE WHEN estado = 'Pendiente' THEN 0 ELSE 1 END, creado_en DESC LIMIT 50");
         $comentariosAgencias = $stmtCom ? $stmtCom->fetchAll(PDO::FETCH_ASSOC) : [];
@@ -682,8 +694,8 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                 <i class="bi bi-cloud-upload me-1"></i> Subir Contenido
             </button>
         <?php endif; ?>
-        <a href="?agencia=_avance" class="btn btn-sm btn-outline-light rounded-pill px-3">
-            <i class="bi bi-mortarboard me-1"></i> Avance Cursos
+        <a href="?agencia=_avance" class="btn btn-sm <?php echo $agenciaActiva === '_avance' ? 'btn-light text-primary fw-bold' : 'btn-outline-light'; ?> rounded-pill px-3">
+            <i class="bi bi-journal-text me-1"></i> Bitácora y Avance
         </a>
         <a href="?agencia=_conexion" class="btn btn-sm btn-outline-light rounded-pill px-3">
             <i class="bi bi-diagram-3 me-1"></i> Agencias Conectadas (<?php echo count($agenciasConectadas); ?>)
@@ -1089,15 +1101,41 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                 </table>
             </div>
 
-        <?php elseif ($agenciaActiva === '_avance'): ?>
-            <!-- VISTA DE AVANCE DE CURSOS -->
+        <?php elseif ($agenciaActiva === '_avance'):
+            $filtroAgBitacora = trim($_GET['filtro_agencia'] ?? '');
+            $cursosFiltrados = array_filter($progresoCursos, function($r) use ($filtroAgBitacora) {
+                if ($filtroAgBitacora === '') return true;
+                return ($r['agencia_clave'] ?? '') === $filtroAgBitacora;
+            });
+            $lecturasFiltradas = array_filter($lecturasDocs, function($r) use ($filtroAgBitacora, $agenciasConectadas) {
+                if ($filtroAgBitacora === '') return true;
+                if (($r['agencia_clave'] ?? '') === $filtroAgBitacora) return true;
+                $nomAg = $agenciasConectadas[$filtroAgBitacora]['nombre'] ?? '';
+                return $nomAg !== '' && strcasecmp(trim($r['agencia'] ?? ''), trim($nomAg)) === 0;
+            });
+        ?>
+            <!-- VISTA DE BITÁCORA CENTRAL DE CURSOS Y LECTURA DE DOCUMENTOS -->
             <div class="hero-box">
                 <div>
-                    <h4 class="fw-bold text-primary mb-1"><i class="bi bi-mortarboard-fill me-2"></i>Avance de Cursos por Agencia</h4>
-                    <p class="text-secondary mb-0 small">Registro en tiempo real de colaboradores que han completado cursos en sus portales de agencia.</p>
+                    <h4 class="fw-bold text-primary mb-1"><i class="bi bi-journal-check me-2"></i>Bitácora Central de Compliance por Agencia</h4>
+                    <p class="text-secondary mb-0 small">Control de quién realizó cada curso, tiempo empleado y lectura completa de documentos en cada portal de agencia.</p>
                 </div>
+                <form method="GET" class="d-flex align-items-center gap-2 m-0">
+                    <input type="hidden" name="agencia" value="_avance">
+                    <select name="filtro_agencia" class="form-select form-select-sm" style="min-width:220px;" onchange="this.form.submit()">
+                        <option value="">Todas las agencias</option>
+                        <?php foreach ($agenciasConectadas as $agK => $agV): ?>
+                            <option value="<?php echo htmlspecialchars($agK); ?>" <?php echo $filtroAgBitacora === $agK ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($agV['nombre']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
             </div>
-            <div class="table-responsive bg-white rounded-3 border shadow-sm">
+
+            <!-- 1. BITÁCORA DE CURSOS -->
+            <h5 class="fw-bold text-dark mb-2"><i class="bi bi-mortarboard-fill text-primary me-2"></i>Bitácora de Cursos Realizados (<?php echo count($cursosFiltrados); ?>)</h5>
+            <div class="table-responsive bg-white rounded-3 border shadow-sm mb-4">
                 <table class="table table-striped table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr class="text-primary">
@@ -1105,22 +1143,67 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                             <th>Agencia</th>
                             <th>Colaborador</th>
                             <th>Curso</th>
+                            <th>Tiempo</th>
                             <th>Calificación</th>
                             <th>Origen</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if (empty($progresoCursos)): ?>
-                            <tr><td colspan="6" class="text-center text-secondary py-4">Aún no hay cursos completados registrados.</td></tr>
+                        <?php if (empty($cursosFiltrados)): ?>
+                            <tr><td colspan="7" class="text-center text-secondary py-4">No hay cursos completados para este filtro.</td></tr>
                         <?php else: ?>
-                            <?php foreach ($progresoCursos as $pr): ?>
+                            <?php foreach ($cursosFiltrados as $pr): ?>
                             <tr>
                                 <td class="small"><?php echo htmlspecialchars($pr['fecha_completado']); ?></td>
                                 <td class="fw-bold text-primary"><?php echo htmlspecialchars($pr['agencia_nombre']); ?></td>
                                 <td><?php echo htmlspecialchars($pr['usuario_nombre']); ?> <span class="text-secondary small">(<?php echo htmlspecialchars($pr['usuario_login']); ?>)</span></td>
                                 <td><?php echo htmlspecialchars($pr['curso_titulo']); ?></td>
+                                <td><span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25"><i class="bi bi-stopwatch me-1"></i><?php echo formatearDuracionCompliance($pr['tiempo_segundos'] ?? 0); ?></span></td>
                                 <td><span class="badge bg-success"><?php echo intval($pr['calificacion']); ?>%</span></td>
                                 <td class="small text-secondary"><?php echo htmlspecialchars($pr['origen']); ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 2. BITÁCORA DE LECTURA DE DOCUMENTOS -->
+            <h5 class="fw-bold text-dark mb-2"><i class="bi bi-file-earmark-check-fill text-primary me-2"></i>Bitácora de Lectura de Documentos (<?php echo count($lecturasFiltradas); ?>)</h5>
+            <div class="table-responsive bg-white rounded-3 border shadow-sm">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="text-primary">
+                            <th>Fecha</th>
+                            <th>Agencia</th>
+                            <th>Colaborador</th>
+                            <th>Documento</th>
+                            <th>Tiempo de Lectura</th>
+                            <th>¿Lo vio todo?</th>
+                            <th>IP / Origen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($lecturasFiltradas)): ?>
+                            <tr><td colspan="7" class="text-center text-secondary py-4">No hay lecturas de documentos registradas para este filtro.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($lecturasFiltradas as $lec):
+                                $vioTodo = intval($lec['vio_completo'] ?? 0) === 1;
+                            ?>
+                            <tr>
+                                <td class="small"><?php echo htmlspecialchars($lec['fecha_lectura']); ?></td>
+                                <td class="fw-bold text-primary"><?php echo htmlspecialchars($lec['agencia']); ?></td>
+                                <td><?php echo htmlspecialchars($lec['usuario_nombre']); ?> <span class="text-secondary small">(<?php echo htmlspecialchars($lec['usuario_login']); ?>)</span></td>
+                                <td><?php echo htmlspecialchars($lec['documento_titulo']); ?></td>
+                                <td><span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25"><i class="bi bi-stopwatch me-1"></i><?php echo formatearDuracionCompliance($lec['tiempo_segundos'] ?? 0); ?></span></td>
+                                <td>
+                                    <?php if ($vioTodo): ?>
+                                        <span class="badge bg-success"><i class="bi bi-check2-all me-1"></i>Sí, completo (100%)</span>
+                                    <?php else: ?>
+                                        <span class="badge bg-warning text-dark"><i class="bi bi-eye me-1"></i>Parcial</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="small text-secondary"><?php echo htmlspecialchars($lec['ip']); ?> · <?php echo htmlspecialchars($lec['origen']); ?></td>
                             </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>
@@ -1149,11 +1232,16 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         · Solo visible para esta agencia (lectura y cursos).
                     </div>
                 </div>
-                <?php if ($puedeCrear): ?>
-                <button type="button" class="btn btn-blue rounded-pill px-4" onclick="abrirModalSubir('<?php echo htmlspecialchars($agenciaActiva); ?>', '<?php echo $ramaActiva; ?>', '<?php echo $subActiva; ?>')">
-                    <i class="bi bi-plus-lg me-1"></i> Subir a <?php echo htmlspecialchars($agenciaActualInfo['nombre'] ?? ''); ?>
-                </button>
-                <?php endif; ?>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="?agencia=_avance&filtro_agencia=<?php echo urlencode($agenciaActiva); ?>" class="btn btn-outline-primary rounded-pill px-3">
+                        <i class="bi bi-journal-check me-1"></i> Bitácora de esta Agencia
+                    </a>
+                    <?php if ($puedeCrear): ?>
+                    <button type="button" class="btn btn-blue rounded-pill px-4" onclick="abrirModalSubir('<?php echo htmlspecialchars($agenciaActiva); ?>', '<?php echo $ramaActiva; ?>', '<?php echo $subActiva; ?>')">
+                        <i class="bi bi-plus-lg me-1"></i> Subir a <?php echo htmlspecialchars($agenciaActualInfo['nombre'] ?? ''); ?>
+                    </button>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <?php if (empty($itemsVista)): ?>
