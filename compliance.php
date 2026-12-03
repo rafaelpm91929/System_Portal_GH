@@ -47,7 +47,7 @@ $agenciaActiva = trim($_GET['agencia'] ?? ($_POST['agencia_activa_nav'] ?? '_gal
 if ($agenciaActiva === '') {
     $agenciaActiva = '_galeria';
 }
-if (!isset($agenciasConectadas[$agenciaActiva]) && !in_array($agenciaActiva, ['_galeria', '_avance', '_conexion'])) {
+if (!isset($agenciasConectadas[$agenciaActiva]) && !in_array($agenciaActiva, ['_galeria', '_avance', '_conexion', '_subir'])) {
     $agenciaActiva = '_galeria';
 }
 $ramaActiva = strtoupper(trim($_GET['rama'] ?? ($_POST['rama_activa_nav'] ?? 'PLD')));
@@ -690,9 +690,9 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             <i class="bi bi-images me-1"></i> Galería Agencias
         </a>
         <?php if ($puedeCrear): ?>
-            <button type="button" class="btn btn-sm btn-light text-primary fw-bold rounded-pill px-3" onclick="abrirModalSubir()">
+            <a href="?agencia=_subir" class="btn btn-sm btn-light text-primary fw-bold rounded-pill px-3">
                 <i class="bi bi-cloud-upload me-1"></i> Subir Contenido
-            </button>
+            </a>
         <?php endif; ?>
         <a href="?agencia=_avance" class="btn btn-sm <?php echo $agenciaActiva === '_avance' ? 'btn-light text-primary fw-bold' : 'btn-outline-light'; ?> rounded-pill px-3">
             <i class="bi bi-journal-text me-1"></i> Bitácora y Avance
@@ -941,6 +941,161 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             </div>
         </div>
     <?php endif; ?>
+</div>
+
+<?php elseif ($agenciaActiva === '_subir' && $puedeCrear):
+    $preAgencia = trim($_GET['pre_agencia'] ?? '');
+    $preRama = strtoupper(trim($_GET['pre_rama'] ?? 'PLD'));
+    if (!in_array($preRama, ['PLD', 'ANTICORRUPCION'])) $preRama = 'PLD';
+    $preSub = strtoupper(trim($_GET['pre_sub'] ?? 'DOCUMENTOS'));
+    if (!in_array($preSub, ['DOCUMENTOS', 'CURSOS'])) $preSub = 'DOCUMENTOS';
+    $urlVolverSubir = ($preAgencia !== '' && isset($agenciasConectadas[$preAgencia]))
+        ? ('?agencia=' . urlencode($preAgencia) . '&rama=' . urlencode($preRama) . '&sub=' . urlencode($preSub))
+        : '?agencia=_galeria';
+?>
+<!-- VISTA PANTALLA COMPLETA: PUBLICAR DOCUMENTO O CURSO -->
+<div class="container py-4" style="max-width: 1050px;">
+    <?php if ($mensaje): ?>
+        <div class="alert alert-success alert-dismissible fade show">
+            <i class="bi bi-check-circle-fill me-2"></i><?php echo $mensaje; ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    <?php endif; ?>
+    <?php if ($error): ?>
+        <div class="alert alert-danger alert-dismissible fade show">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i><?php echo $error; ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    <?php endif; ?>
+
+    <div class="hero-box">
+        <div>
+            <div class="text-uppercase small text-primary fw-bold mb-1">
+                <i class="bi bi-cloud-upload me-1"></i> COMPLIANCE CENTRAL · NUEVA PUBLICACIÓN
+            </div>
+            <h3 class="fw-bold text-dark mb-1">Publicar Documento, Formato o Curso</h3>
+            <p class="small text-secondary mb-0">Selecciona las agencias destino, la rama (PLD o Anticorrupción) y el material o evaluación.</p>
+        </div>
+        <a href="<?php echo htmlspecialchars($urlVolverSubir); ?>" class="btn btn-outline-primary rounded-pill px-4">
+            <i class="bi bi-arrow-left me-1"></i> Volver
+        </a>
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" class="bg-white border border-primary border-opacity-25 rounded-4 p-4 shadow-sm" onsubmit="serializarPreguntasForm()">
+        <input type="hidden" name="accion" value="subir_item">
+        <div class="row g-3">
+            <div class="col-md-12">
+                <label class="form-label fw-bold text-primary">Agencia(s) Destino (solo lo verán las seleccionadas)</label>
+                <div class="dropdown w-100">
+                    <button class="form-select text-start d-flex justify-content-between align-items-center bg-light" type="button" id="btnDropdownAgencias" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                        <span id="lblAgenciasSeleccionadas" class="text-dark fw-semibold">Seleccionar agencia(s)...</span>
+                    </button>
+                    <div class="dropdown-menu w-100 p-2 shadow-lg border border-primary border-opacity-25" aria-labelledby="btnDropdownAgencias" style="max-height:280px; overflow-y:auto;">
+                        <label class="dropdown-item rounded d-flex align-items-center gap-2 fw-bold text-primary bg-primary bg-opacity-10 mb-1 py-2" style="cursor:pointer;">
+                            <input class="form-check-input m-0" type="checkbox" id="chkTodasAgencias" onchange="toggleTodasAgencias(this.checked)">
+                            <span>Enviar a TODAS las agencias (<?php echo count($agenciasConectadas); ?>)</span>
+                        </label>
+                        <hr class="dropdown-divider my-1">
+                        <?php foreach ($agenciasConectadas as $agK => $agV): ?>
+                            <label class="dropdown-item rounded d-flex align-items-center gap-2 py-1" style="cursor:pointer;">
+                                <input class="form-check-input m-0 chk-agencia-dest" type="checkbox" name="agencias_destino[]" value="<?php echo htmlspecialchars($agK); ?>" data-nombre="<?php echo htmlspecialchars($agV['nombre']); ?>" <?php echo ($preAgencia === $agK) ? 'checked' : ''; ?> onchange="actualizarTextoAgenciasDestino()">
+                                <span class="text-dark small"><?php echo htmlspecialchars($agV['nombre']); ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Rama</label>
+                <select name="rama" id="modalRama" class="form-select">
+                    <option value="PLD" <?php echo $preRama === 'PLD' ? 'selected' : ''; ?>>PLD</option>
+                    <option value="ANTICORRUPCION" <?php echo $preRama === 'ANTICORRUPCION' ? 'selected' : ''; ?>>ANTICORRUPCIÓN</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Sección</label>
+                <select name="subseccion" id="modalSubseccion" class="form-select" onchange="toggleCamposCurso()">
+                    <option value="DOCUMENTOS" <?php echo $preSub === 'DOCUMENTOS' ? 'selected' : ''; ?>>DOCUMENTOS</option>
+                    <option value="CURSOS" <?php echo $preSub === 'CURSOS' ? 'selected' : ''; ?>>CURSOS</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Tipo</label>
+                <select name="tipo" id="modalTipo" class="form-select">
+                    <option value="formato">Formato</option>
+                    <option value="politica">Política</option>
+                    <option value="manual">Manual</option>
+                    <option value="documento">Documento</option>
+                    <option value="aviso">Aviso</option>
+                    <option value="curso" <?php echo $preSub === 'CURSOS' ? 'selected' : ''; ?>>Curso</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Código</label>
+                <input type="text" name="codigo" class="form-control" placeholder="Ej. PLD-DOC-01">
+            </div>
+            <div class="col-md-8">
+                <label class="form-label fw-bold">Título *</label>
+                <input type="text" name="titulo" class="form-control" required placeholder="Nombre del formato, política o curso">
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-bold">Descripción / Instrucciones</label>
+                <textarea name="descripcion" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-bold" id="lblArchivoPrincipal">Archivo (PDF, Word, Excel, PPT, Imagen)</label>
+                <input type="file" name="archivo" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.svg,.mp4,.webm,.mov">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold">Versión</label>
+                <input type="text" name="version" class="form-control" value="1.0">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold">Vigencia</label>
+                <input type="date" name="fecha_vigencia" class="form-control">
+            </div>
+
+            <!-- Campos específicos para CURSOS (Video, Presentación y Formulario tipo Google Forms) -->
+            <div class="col-12 d-none" id="bloqueCursoCampos">
+                <div class="p-4 rounded-3 border border-primary border-opacity-25 bg-primary bg-opacity-10">
+                    <h6 class="text-primary fw-bold mb-3"><i class="bi bi-mortarboard me-1"></i> Material y Evaluación del Curso (Estilo Google Forms)</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">Subir Video del Curso (MP4, WebM, MOV)</label>
+                            <input type="file" name="video_curso" class="form-control form-control-sm" accept=".mp4,.webm,.mov">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">O Enlace de Video (YouTube / Vimeo / Drive)</label>
+                            <input type="url" name="curso_url" class="form-control form-control-sm" placeholder="https://www.youtube.com/watch?v=...">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">Duración (min)</label>
+                            <input type="number" name="duracion_minutos" class="form-control form-control-sm" value="15" min="1">
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <span class="fw-bold text-dark"><i class="bi bi-ui-checks me-1 text-primary"></i>Preguntas de Evaluación</span>
+                            <div class="small text-secondary">Para cada pregunta, decide y marca cuál es la respuesta <strong>Correcta</strong>.</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-blue rounded-pill px-3" onclick="agregarPreguntaForm()">
+                            <i class="bi bi-plus-lg me-1"></i> Agregar Pregunta
+                        </button>
+                    </div>
+                    <input type="hidden" name="curso_contenido_json" id="cursoContenidoJsonInput" value="">
+                    <div id="builderPreguntasContainer" class="d-flex flex-column gap-3"></div>
+                </div>
+            </div>
+
+            <div class="col-12 d-flex justify-content-end gap-2 pt-3 border-top border-light-subtle mt-2">
+                <a href="<?php echo htmlspecialchars($urlVolverSubir); ?>" class="btn btn-outline-secondary rounded-pill px-4">Cancelar</a>
+                <button type="submit" class="btn btn-blue rounded-pill px-5">
+                    <i class="bi bi-cloud-upload me-1"></i> Publicar en Agencia(s)
+                </button>
+            </div>
+        </div>
+    </form>
 </div>
 
 <?php else: ?>
@@ -1237,9 +1392,9 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         <i class="bi bi-journal-check me-1"></i> Bitácora de esta Agencia
                     </a>
                     <?php if ($puedeCrear): ?>
-                    <button type="button" class="btn btn-blue rounded-pill px-4" onclick="abrirModalSubir('<?php echo htmlspecialchars($agenciaActiva); ?>', '<?php echo $ramaActiva; ?>', '<?php echo $subActiva; ?>')">
+                    <a href="?agencia=_subir&pre_agencia=<?php echo urlencode($agenciaActiva); ?>&pre_rama=<?php echo urlencode($ramaActiva); ?>&pre_sub=<?php echo urlencode($subActiva); ?>" class="btn btn-blue rounded-pill px-4">
                         <i class="bi bi-plus-lg me-1"></i> Subir a <?php echo htmlspecialchars($agenciaActualInfo['nombre'] ?? ''); ?>
-                    </button>
+                    </a>
                     <?php endif; ?>
                 </div>
             </div>
@@ -1252,9 +1407,9 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         Sube formatos, políticas, documentos o cursos para <strong><?php echo htmlspecialchars($agenciaActualInfo['nombre'] ?? ''); ?></strong>.
                     </p>
                     <?php if ($puedeCrear): ?>
-                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-4" onclick="abrirModalSubir('<?php echo htmlspecialchars($agenciaActiva); ?>', '<?php echo $ramaActiva; ?>', '<?php echo $subActiva; ?>')">
+                    <a href="?agencia=_subir&pre_agencia=<?php echo urlencode($agenciaActiva); ?>&pre_rama=<?php echo urlencode($ramaActiva); ?>&pre_sub=<?php echo urlencode($subActiva); ?>" class="btn btn-outline-primary btn-sm rounded-pill px-4">
                         <i class="bi bi-cloud-upload me-1"></i> Subir primer elemento
-                    </button>
+                    </a>
                     <?php endif; ?>
                 </div>
             <?php else: ?>
@@ -1322,131 +1477,15 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 </div>
 <?php endif; ?>
 
-<!-- MODAL SUBIR DOCUMENTO O CURSO -->
-<?php if ($puedeCrear): ?>
-<div class="modal fade" id="modalSubirCompliance" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <form method="POST" enctype="multipart/form-data" class="modal-content" onsubmit="serializarPreguntasForm()">
-            <div class="modal-header border-light-subtle bg-primary bg-opacity-10">
-                <h5 class="modal-title text-primary fw-bold"><i class="bi bi-cloud-upload me-2"></i>Publicar en Compliance Central</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <input type="hidden" name="accion" value="subir_item">
-                <div class="row g-3">
-                    <div class="col-md-12">
-                        <label class="form-label fw-bold text-primary">Agencia(s) Destino (solo lo verán las seleccionadas)</label>
-                        <div class="dropdown w-100">
-                            <button class="form-select text-start d-flex justify-content-between align-items-center bg-light" type="button" id="btnDropdownAgencias" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-                                <span id="lblAgenciasSeleccionadas" class="text-dark fw-semibold">Seleccionar agencia(s)...</span>
-                            </button>
-                            <div class="dropdown-menu w-100 p-2 shadow-lg border border-primary border-opacity-25" aria-labelledby="btnDropdownAgencias" style="max-height:260px; overflow-y:auto;">
-                                <label class="dropdown-item rounded d-flex align-items-center gap-2 fw-bold text-primary bg-primary bg-opacity-10 mb-1 py-2" style="cursor:pointer;">
-                                    <input class="form-check-input m-0" type="checkbox" id="chkTodasAgencias" onchange="toggleTodasAgencias(this.checked)">
-                                    <span>Enviar a TODAS las agencias (<?php echo count($agenciasConectadas); ?>)</span>
-                                </label>
-                                <hr class="dropdown-divider my-1">
-                                <?php foreach ($agenciasConectadas as $agK => $agV): ?>
-                                    <label class="dropdown-item rounded d-flex align-items-center gap-2 py-1" style="cursor:pointer;">
-                                        <input class="form-check-input m-0 chk-agencia-dest" type="checkbox" name="agencias_destino[]" value="<?php echo htmlspecialchars($agK); ?>" data-nombre="<?php echo htmlspecialchars($agV['nombre']); ?>" onchange="actualizarTextoAgenciasDestino()">
-                                        <span class="text-dark small"><?php echo htmlspecialchars($agV['nombre']); ?></span>
-                                    </label>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label fw-bold">Rama</label>
-                        <select name="rama" id="modalRama" class="form-select">
-                            <option value="PLD">PLD</option>
-                            <option value="ANTICORRUPCION">ANTICORRUPCIÓN</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label fw-bold">Sección</label>
-                        <select name="subseccion" id="modalSubseccion" class="form-select" onchange="toggleCamposCurso()">
-                            <option value="DOCUMENTOS">DOCUMENTOS</option>
-                            <option value="CURSOS">CURSOS</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label fw-bold">Tipo</label>
-                        <select name="tipo" id="modalTipo" class="form-select">
-                            <option value="formato">Formato</option>
-                            <option value="politica">Política</option>
-                            <option value="manual">Manual</option>
-                            <option value="documento">Documento</option>
-                            <option value="aviso">Aviso</option>
-                            <option value="curso">Curso</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label fw-bold">Código</label>
-                        <input type="text" name="codigo" class="form-control" placeholder="Ej. PLD-DOC-01">
-                    </div>
-                    <div class="col-md-8">
-                        <label class="form-label fw-bold">Título *</label>
-                        <input type="text" name="titulo" class="form-control" required placeholder="Nombre del formato, política o curso">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label fw-bold">Descripción / Instrucciones</label>
-                        <textarea name="descripcion" class="form-control" rows="2"></textarea>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold" id="lblArchivoPrincipal">Archivo (PDF, Word, Excel, PPT, Video MP4)</label>
-                        <input type="file" name="archivo" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.svg,.mp4,.webm,.mov">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold">Versión</label>
-                        <input type="text" name="version" class="form-control" value="1.0">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold">Vigencia</label>
-                        <input type="date" name="fecha_vigencia" class="form-control">
-                    </div>
-
-                    <!-- Campos específicos para CURSOS (Video, Presentación y Formulario tipo Google Forms) -->
-                    <div class="col-12 d-none" id="bloqueCursoCampos">
-                        <div class="p-3 rounded-3 border border-primary border-opacity-25 bg-primary bg-opacity-10">
-                            <h6 class="text-primary fw-bold mb-3"><i class="bi bi-mortarboard me-1"></i> Material y Evaluación del Curso (Estilo Google Forms)</h6>
-                            <div class="row g-2 mb-3">
-                                <div class="col-md-5">
-                                    <label class="form-label small fw-bold">Subir Video del Curso (MP4, WebM, MOV)</label>
-                                    <input type="file" name="video_curso" class="form-control form-control-sm" accept=".mp4,.webm,.mov">
-                                </div>
-                                <div class="col-md-5">
-                                    <label class="form-label small fw-bold">O Enlace de Video (YouTube / Vimeo / Drive)</label>
-                                    <input type="url" name="curso_url" class="form-control form-control-sm" placeholder="https://www.youtube.com/watch?v=...">
-                                </div>
-                                <div class="col-md-2">
-                                    <label class="form-label small fw-bold">Duración (min)</label>
-                                    <input type="number" name="duracion_minutos" class="form-control form-control-sm" value="15" min="1">
-                                </div>
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="small fw-bold text-dark"><i class="bi bi-ui-checks me-1 text-primary"></i>Preguntas de Evaluación</span>
-                                <button type="button" class="btn btn-sm btn-blue rounded-pill px-3" onclick="agregarPreguntaForm()">
-                                    <i class="bi bi-plus-lg me-1"></i> Agregar Pregunta
-                                </button>
-                            </div>
-                            <input type="hidden" name="curso_contenido_json" id="cursoContenidoJsonInput" value="">
-                            <div id="builderPreguntasContainer" class="d-flex flex-column gap-2"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer border-light-subtle">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-blue px-4">Publicar en Agencia(s)</button>
-            </div>
-        </form>
-    </div>
-</div>
-<?php endif; ?>
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (document.getElementById('modalSubseccion')) {
+        toggleCamposCurso();
+        actualizarTextoAgenciasDestino();
+    }
+});
+
 function toggleCamposCurso() {
     const sub = document.getElementById('modalSubseccion').value;
     const bloque = document.getElementById('bloqueCursoCampos');
@@ -1461,6 +1500,38 @@ function toggleCamposCurso() {
         if (tipo.value === 'curso') tipo.value = 'documento';
         if (lbl) lbl.textContent = 'Archivo (PDF, Word, Excel, PPT, Imagen)';
     }
+}
+
+function crearFilaOpcionHtml(idx, num, checked) {
+    const clsBtn = checked ? 'btn-success text-white' : 'btn-outline-secondary';
+    const txtBtn = checked ? '<i class="bi bi-check-circle-fill me-1"></i>Correcta' : 'Marcar correcta';
+    return `
+        <div class="d-flex align-items-center gap-2 opcion-row">
+            <label class="btn btn-sm ${clsBtn} rounded-pill px-3 py-1 d-flex align-items-center gap-1 m-0 flex-shrink-0 lbl-correcta-pill" style="cursor:pointer; font-size:0.75rem;">
+                <input class="d-none" type="radio" name="correcta_${idx}" value="${num}" ${checked ? 'checked' : ''} onchange="actualizarEstilosCorrecta(${idx})">
+                <span class="txt-correcta-pill">${txtBtn}</span>
+            </label>
+            <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción ${num + 1}">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="this.closest('.opcion-row').remove()" title="Quitar opción"><i class="bi bi-x"></i></button>
+        </div>
+    `;
+}
+
+function actualizarEstilosCorrecta(idx) {
+    document.querySelectorAll(`input[name="correcta_${idx}"]`).forEach(radio => {
+        const pill = radio.closest('.lbl-correcta-pill');
+        const txt = pill?.querySelector('.txt-correcta-pill');
+        if (!pill || !txt) return;
+        if (radio.checked) {
+            pill.classList.remove('btn-outline-secondary');
+            pill.classList.add('btn-success', 'text-white');
+            txt.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Correcta';
+        } else {
+            pill.classList.remove('btn-success', 'text-white');
+            pill.classList.add('btn-outline-secondary');
+            txt.textContent = 'Marcar correcta';
+        }
+    });
 }
 
 let pregCounter = 0;
@@ -1484,22 +1555,14 @@ function agregarPreguntaForm() {
             </button>
         </div>
         <div class="preg-opciones-box">
-            <div class="d-flex flex-column gap-1 opciones-lista">
-                <div class="d-flex align-items-center gap-2 opcion-row">
-                    <input type="radio" name="correcta_${idx}" value="0" checked title="Respuesta correcta">
-                    <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción 1">
-                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
-                </div>
-                <div class="d-flex align-items-center gap-2 opcion-row">
-                    <input type="radio" name="correcta_${idx}" value="1" title="Respuesta correcta">
-                    <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción 2">
-                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
-                </div>
+            <div class="small fw-semibold text-success mb-2"><i class="bi bi-check2-circle me-1"></i>Decide cuál es la respuesta correcta:</div>
+            <div class="d-flex flex-column gap-2 opciones-lista">
+                ${crearFilaOpcionHtml(idx, 0, true)}
+                ${crearFilaOpcionHtml(idx, 1, false)}
             </div>
-            <button type="button" class="btn btn-link btn-sm text-primary p-0 mt-1 text-decoration-none" onclick="agregarOpcionPregunta(this, ${idx})">
+            <button type="button" class="btn btn-link btn-sm text-primary p-0 mt-2 text-decoration-none fw-semibold" onclick="agregarOpcionPregunta(this, ${idx})">
                 <i class="bi bi-plus-circle me-1"></i>Agregar opción
             </button>
-            <div class="text-muted" style="font-size:0.72rem;">Marca el círculo de la respuesta correcta.</div>
         </div>
     `;
     cont.appendChild(div);
@@ -1508,14 +1571,7 @@ function agregarPreguntaForm() {
 function agregarOpcionPregunta(btn, idx) {
     const box = btn.closest('.preg-opciones-box').querySelector('.opciones-lista');
     const count = box.querySelectorAll('.opcion-row').length;
-    const row = document.createElement('div');
-    row.className = 'd-flex align-items-center gap-2 opcion-row';
-    row.innerHTML = `
-        <input type="radio" name="correcta_${idx}" value="${count}" title="Respuesta correcta">
-        <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción ${count + 1}">
-        <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
-    `;
-    box.appendChild(row);
+    box.insertAdjacentHTML('beforeend', crearFilaOpcionHtml(idx, count, false));
 }
 
 function cambiarTipoPreguntaForm(sel) {
@@ -1527,26 +1583,20 @@ function cambiarTipoPreguntaForm(sel) {
         box.innerHTML = '<div class="text-muted small fst-italic">El colaborador escribirá una respuesta abierta en este campo.</div>';
     } else if (tipo === 'verdadero_falso') {
         box.innerHTML = `
+            <div class="small fw-semibold text-success mb-2"><i class="bi bi-check2-circle me-1"></i>Decide cuál es la respuesta correcta:</div>
             <div class="d-flex gap-3 align-items-center small">
-                <label class="d-flex align-items-center gap-1"><input type="radio" name="correcta_${idx}" value="0" checked> Verdadero (Correcta)</label>
-                <label class="d-flex align-items-center gap-1"><input type="radio" name="correcta_${idx}" value="1"> Falso (Correcta)</label>
+                <label class="d-flex align-items-center gap-1 fw-semibold"><input type="radio" name="correcta_${idx}" value="0" checked> Verdadero (Correcta)</label>
+                <label class="d-flex align-items-center gap-1 fw-semibold"><input type="radio" name="correcta_${idx}" value="1"> Falso (Correcta)</label>
             </div>
         `;
     } else {
         box.innerHTML = `
-            <div class="d-flex flex-column gap-1 opciones-lista">
-                <div class="d-flex align-items-center gap-2 opcion-row">
-                    <input type="radio" name="correcta_${idx}" value="0" checked title="Respuesta correcta">
-                    <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción 1">
-                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
-                </div>
-                <div class="d-flex align-items-center gap-2 opcion-row">
-                    <input type="radio" name="correcta_${idx}" value="1" title="Respuesta correcta">
-                    <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción 2">
-                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
-                </div>
+            <div class="small fw-semibold text-success mb-2"><i class="bi bi-check2-circle me-1"></i>Decide cuál es la respuesta correcta:</div>
+            <div class="d-flex flex-column gap-2 opciones-lista">
+                ${crearFilaOpcionHtml(idx, 0, true)}
+                ${crearFilaOpcionHtml(idx, 1, false)}
             </div>
-            <button type="button" class="btn btn-link btn-sm text-primary p-0 mt-1 text-decoration-none" onclick="agregarOpcionPregunta(this, ${idx})">
+            <button type="button" class="btn btn-link btn-sm text-primary p-0 mt-2 text-decoration-none fw-semibold" onclick="agregarOpcionPregunta(this, ${idx})">
                 <i class="bi bi-plus-circle me-1"></i>Agregar opción
             </button>
         `;
