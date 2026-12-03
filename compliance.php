@@ -475,49 +475,80 @@ function abrirCurso(item, streamUrl) {
     const msgBox = document.getElementById('cursoResultadoMsg');
     msgBox.classList.add('d-none');
 
-    // Material
+    // Material (Video + Presentación / PDF)
     let matHtml = '';
-    if (item.archivo_url) {
-        const ext = (item.archivo_tipo || '').toLowerCase();
-        if (ext === 'mp4' || ext === 'webm') {
-            matHtml += `<video controls class="w-100 rounded mb-2" style="max-height:360px;"><source src="${streamUrl}" type="video/${ext}"></video>`;
-        } else if (ext === 'pdf') {
-            matHtml += `<iframe src="${streamUrl}" class="w-100 rounded mb-2 border border-light-subtle" style="height:380px;"></iframe>`;
+    if (item.curso_url) {
+        const cUrl = item.curso_url.trim();
+        if (cUrl.startsWith('uploads/')) {
+            const vidExt = cUrl.split('.').pop().toLowerCase();
+            const vidStream = `api_compliance.php?action=stream_archivo&id=${item.id}&campo=video&ext=${encodeURIComponent(vidExt)}`;
+            matHtml += `<div class="mb-3"><label class="small fw-bold text-primary mb-1 d-block"><i class="bi bi-camera-video me-1"></i>Video del Curso</label><video controls class="w-100 rounded border border-light-subtle" style="max-height:360px;"><source src="${vidStream}" type="video/${vidExt === 'mov' ? 'mp4' : vidExt}"></video></div>`;
         } else {
-            matHtml += `<a href="${streamUrl}" target="_blank" class="btn btn-outline-primary btn-sm mb-2"><i class="bi bi-file-earmark me-1"></i>Abrir Material Adjunto</a>`;
+            // Detectar YouTube para embed directo
+            const ytMatch = cUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/);
+            if (ytMatch) {
+                matHtml += `<div class="ratio ratio-16x9 mb-3 rounded overflow-hidden border border-light-subtle"><iframe src="https://www.youtube.com/embed/${ytMatch[1]}" allowfullscreen></iframe></div>`;
+            } else {
+                matHtml += `<div class="mb-3"><a href="${cUrl}" target="_blank" class="btn btn-blue btn-sm"><i class="bi bi-play-circle me-1"></i>Abrir Video / Enlace del Curso</a></div>`;
+            }
         }
     }
-    if (item.curso_url) {
-        matHtml += `<div><a href="${item.curso_url}" target="_blank" class="btn btn-blue btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i>Abrir Enlace Externo del Curso</a></div>`;
+
+    if (item.archivo_url) {
+        const ext = (item.archivo_tipo || '').toLowerCase();
+        if (ext === 'mp4' || ext === 'webm' || ext === 'mov') {
+            matHtml += `<video controls class="w-100 rounded mb-3 border border-light-subtle" style="max-height:360px;"><source src="${streamUrl}" type="video/${ext === 'mov' ? 'mp4' : ext}"></video>`;
+        } else if (ext === 'pdf') {
+            matHtml += `<div class="mb-3"><label class="small fw-bold text-primary mb-1 d-block"><i class="bi bi-file-earmark-pdf me-1"></i>Presentación / Material PDF</label><iframe src="${streamUrl}" class="w-100 rounded border border-light-subtle" style="height:380px;"></iframe></div>`;
+        } else {
+            matHtml += `<div class="mb-3 p-3 rounded bg-light border border-light-subtle d-flex justify-content-between align-items-center">
+                <span class="small fw-bold text-dark"><i class="bi bi-file-earmark-slides text-primary me-2"></i>Presentación / Material (${ext.toUpperCase()})</span>
+                <a href="${streamUrl}" download class="btn btn-outline-primary btn-sm rounded-pill px-3"><i class="bi bi-download me-1"></i>Descargar Presentación</a>
+            </div>`;
+        }
     }
     document.getElementById('cursoMaterialBox').innerHTML = matHtml || '<div class="text-secondary small">Lee las instrucciones y finaliza el curso para registrar tu cumplimiento.</div>';
 
-    // Preguntas (formato línea: Pregunta | Op1 | Op2 | Op3 | Correcta 1-3)
+    // Preguntas estilo Google Forms (JSON o formato clásico con |)
     const rawQ = (item.curso_contenido || '').trim();
     const quizBox = document.getElementById('cursoQuizBox');
     const qCont = document.getElementById('cursoPreguntasContainer');
     qCont.innerHTML = '';
 
     if (rawQ !== '') {
-        const lines = rawQ.split(/\r?\n/).filter(l => l.trim() !== '');
-        lines.forEach((line, idx) => {
-            const parts = line.split('|').map(p => p.trim());
-            if (parts.length >= 4) {
-                const correcta = parseInt(parts[4] || '1', 10);
-                preguntasActuales.push({ pregunta: parts[0], opciones: [parts[1], parts[2], parts[3]], correcta });
-                let html = `<div class="mb-3 p-3 rounded bg-light border border-light-subtle">
-                    <div class="fw-bold small text-dark mb-2">${idx + 1}. ${parts[0]}</div>`;
-                [1, 2, 3].forEach(opIdx => {
-                    if (parts[opIdx]) {
-                        html += `<div class="form-check small">
-                            <input class="form-check-input" type="radio" name="preg_${idx}" id="p_${idx}_${opIdx}" value="${opIdx}">
-                            <label class="form-check-label" for="p_${idx}_${opIdx}">${parts[opIdx]}</label>
-                        </div>`;
-                    }
+        if (rawQ.startsWith('[')) {
+            try {
+                const parsed = JSON.parse(rawQ);
+                if (Array.isArray(parsed)) {
+                    preguntasActuales = parsed;
+                }
+            } catch (e) {}
+        } else {
+            const lines = rawQ.split(/\r?\n/).filter(l => l.trim() !== '');
+            lines.forEach(line => {
+                const parts = line.split('|').map(p => p.trim());
+                if (parts.length >= 4) {
+                    const correcta = Math.max(0, parseInt(parts[4] || '1', 10) - 1);
+                    preguntasActuales.push({ tipo: 'opcion_multiple', pregunta: parts[0], opciones: [parts[1], parts[2], parts[3]], correcta });
+                }
+            });
+        }
+
+        preguntasActuales.forEach((preg, idx) => {
+            let html = `<div class="mb-3 p-3 rounded-3 bg-light border border-primary border-opacity-25">
+                <div class="fw-bold small text-dark mb-2">${idx + 1}. ${preg.pregunta}</div>`;
+            if (preg.tipo === 'respuesta_corta') {
+                html += `<input type="text" class="form-control form-control-sm" id="preg_txt_${idx}" placeholder="Escribe tu respuesta...">`;
+            } else {
+                (preg.opciones || []).forEach((op, opIdx) => {
+                    html += `<div class="form-check small mb-1">
+                        <input class="form-check-input" type="radio" name="preg_${idx}" id="p_${idx}_${opIdx}" value="${opIdx}">
+                        <label class="form-check-label text-dark" for="p_${idx}_${opIdx}">${op}</label>
+                    </div>`;
                 });
-                html += `</div>`;
-                qCont.innerHTML += html;
             }
+            html += `</div>`;
+            qCont.innerHTML += html;
         });
     }
 
@@ -536,18 +567,30 @@ function enviarCursoCompletado() {
     const respuestas = {};
 
     if (preguntasActuales.length > 0) {
+        let calificables = 0;
         let aciertos = 0;
         for (let i = 0; i < preguntasActuales.length; i++) {
-            const sel = document.querySelector(`input[name="preg_${i}"]:checked`);
-            if (!sel) {
-                alert('Por favor responde todas las preguntas de la evaluación.');
-                return;
+            const preg = preguntasActuales[i];
+            if (preg.tipo === 'respuesta_corta') {
+                const txt = (document.getElementById(`preg_txt_${i}`)?.value || '').trim();
+                if (!txt) {
+                    alert('Por favor responde todas las preguntas de la evaluación.');
+                    return;
+                }
+                respuestas[i] = txt;
+            } else {
+                const sel = document.querySelector(`input[name="preg_${i}"]:checked`);
+                if (!sel) {
+                    alert('Por favor responde todas las preguntas de la evaluación.');
+                    return;
+                }
+                const val = parseInt(sel.value, 10);
+                respuestas[i] = val;
+                calificables++;
+                if (val === parseInt(preg.correcta, 10)) aciertos++;
             }
-            const val = parseInt(sel.value, 10);
-            respuestas[i] = val;
-            if (val === preguntasActuales[i].correcta) aciertos++;
         }
-        calificacion = Math.round((aciertos / preguntasActuales.length) * 100);
+        calificacion = calificables > 0 ? Math.round((aciertos / calificables) * 100) : 100;
     }
 
     const fd = new FormData();

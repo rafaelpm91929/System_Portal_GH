@@ -125,6 +125,7 @@ if ($action === 'stream_archivo') {
             'webp' => 'image/webp',
             'mp4' => 'video/mp4',
             'webm' => 'video/webm',
+            'mov' => 'video/quicktime',
             'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
