@@ -1248,13 +1248,23 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                 <div class="row g-3">
                     <div class="col-md-12">
                         <label class="form-label fw-bold text-primary">Agencia(s) Destino (solo lo verán las seleccionadas)</label>
-                        <div class="d-flex flex-wrap gap-2 p-2 rounded border border-light-subtle bg-light" style="max-height:130px; overflow-y:auto;">
-                            <?php foreach ($agenciasConectadas as $agK => $agV): ?>
-                                <label class="form-check form-check-inline m-0 px-2 py-1 rounded bg-white border border-light-subtle small">
-                                    <input class="form-check-input chk-agencia-dest" type="checkbox" name="agencias_destino[]" value="<?php echo htmlspecialchars($agK); ?>">
-                                    <span class="form-check-label text-dark"><?php echo htmlspecialchars($agV['nombre']); ?></span>
+                        <div class="dropdown w-100">
+                            <button class="form-select text-start d-flex justify-content-between align-items-center bg-light" type="button" id="btnDropdownAgencias" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                                <span id="lblAgenciasSeleccionadas" class="text-dark fw-semibold">Seleccionar agencia(s)...</span>
+                            </button>
+                            <div class="dropdown-menu w-100 p-2 shadow-lg border border-primary border-opacity-25" aria-labelledby="btnDropdownAgencias" style="max-height:260px; overflow-y:auto;">
+                                <label class="dropdown-item rounded d-flex align-items-center gap-2 fw-bold text-primary bg-primary bg-opacity-10 mb-1 py-2" style="cursor:pointer;">
+                                    <input class="form-check-input m-0" type="checkbox" id="chkTodasAgencias" onchange="toggleTodasAgencias(this.checked)">
+                                    <span>Enviar a TODAS las agencias (<?php echo count($agenciasConectadas); ?>)</span>
                                 </label>
-                            <?php endforeach; ?>
+                                <hr class="dropdown-divider my-1">
+                                <?php foreach ($agenciasConectadas as $agK => $agV): ?>
+                                    <label class="dropdown-item rounded d-flex align-items-center gap-2 py-1" style="cursor:pointer;">
+                                        <input class="form-check-input m-0 chk-agencia-dest" type="checkbox" name="agencias_destino[]" value="<?php echo htmlspecialchars($agK); ?>" data-nombre="<?php echo htmlspecialchars($agV['nombre']); ?>" onchange="actualizarTextoAgenciasDestino()">
+                                        <span class="text-dark small"><?php echo htmlspecialchars($agV['nombre']); ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
                     </div>
                     <div class="col-md-4">
@@ -1487,11 +1497,39 @@ function serializarPreguntasForm() {
     input.value = preguntas.length > 0 ? JSON.stringify(preguntas) : '';
 }
 
+function toggleTodasAgencias(marcar) {
+    document.querySelectorAll('.chk-agencia-dest').forEach(c => {
+        c.checked = marcar;
+    });
+    actualizarTextoAgenciasDestino();
+}
+
+function actualizarTextoAgenciasDestino() {
+    const chks = Array.from(document.querySelectorAll('.chk-agencia-dest'));
+    const seleccionados = chks.filter(c => c.checked);
+    const chkTodas = document.getElementById('chkTodasAgencias');
+    const lbl = document.getElementById('lblAgenciasSeleccionadas');
+    if (chkTodas) {
+        chkTodas.checked = (chks.length > 0 && seleccionados.length === chks.length);
+    }
+    if (!lbl) return;
+    if (seleccionados.length === 0) {
+        lbl.textContent = 'Seleccionar agencia(s)...';
+    } else if (seleccionados.length === chks.length && chks.length > 1) {
+        lbl.textContent = `Todas las agencias (${seleccionados.length})`;
+    } else if (seleccionados.length === 1) {
+        lbl.textContent = seleccionados[0].dataset.nombre || seleccionados[0].value;
+    } else {
+        lbl.textContent = `${seleccionados.length} agencias seleccionadas`;
+    }
+}
+
 function abrirModalSubir(agencia, rama, sub) {
     const chks = document.querySelectorAll('.chk-agencia-dest');
     chks.forEach(c => {
         c.checked = agencia ? (c.value === agencia) : false;
     });
+    actualizarTextoAgenciasDestino();
     if (rama) document.getElementById('modalRama').value = rama;
     if (sub) document.getElementById('modalSubseccion').value = sub;
     toggleCamposCurso();
