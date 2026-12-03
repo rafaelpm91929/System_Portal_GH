@@ -175,6 +175,7 @@ if ($action === 'registrar_curso' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $cursoId = intval($_POST['curso_id'] ?? 0);
     $cursoTitulo = trim($_POST['curso_titulo'] ?? '');
     $calificacion = intval($_POST['calificacion'] ?? 100);
+    $tiempoSeg = max(0, intval($_POST['tiempo_segundos'] ?? 0));
     $respuestas = $_POST['respuestas_json'] ?? '';
     $usrId = intval($_SESSION['usuario_id']);
     $usrNom = $_SESSION['usuario_nombre'] ?? ($_SESSION['nombre'] ?? 'Colaborador');
@@ -183,8 +184,8 @@ if ($action === 'registrar_curso' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($pdo && $cursoId > 0) {
         try {
-            $st = $pdo->prepare("INSERT INTO compliance_cursos_progreso (curso_id, curso_titulo, agencia_clave, agencia_nombre, usuario_id, usuario_nombre, usuario_login, calificacion, completado, respuestas_json, ip, origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)");
-            $st->execute([$cursoId, $cursoTitulo, $identidad['agencia_clave'], $identidad['agencia_nombre'], $usrId, $usrNom, $usrLog, $calificacion, $respuestas, $ip, $identidad['dominio']]);
+            $st = $pdo->prepare("INSERT INTO compliance_cursos_progreso (curso_id, curso_titulo, agencia_clave, agencia_nombre, usuario_id, usuario_nombre, usuario_login, calificacion, tiempo_segundos, completado, respuestas_json, ip, origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)");
+            $st->execute([$cursoId, $cursoTitulo, $identidad['agencia_clave'], $identidad['agencia_nombre'], $usrId, $usrNom, $usrLog, $calificacion, $tiempoSeg, $respuestas, $ip, $identidad['dominio']]);
         } catch (Throwable $e) {}
     }
 
@@ -200,12 +201,64 @@ if ($action === 'registrar_curso' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         'usuario_nombre' => $usrNom,
         'usuario_login' => $usrLog,
         'calificacion' => $calificacion,
+        'tiempo_segundos' => $tiempoSeg,
         'respuestas_json' => $respuestas,
         'ip' => $ip,
         'origen' => $identidad['dominio']
     ]);
 
     echo $respCentral ?: json_encode(['exito' => true, 'mensaje' => 'Curso guardado localmente']);
+    exit();
+}
+
+// 3b. REGISTRAR LECTURA Y TIEMPO DE DOCUMENTO (LOCAL + CENTRAL GH)
+if ($action === 'registrar_lectura' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!isset($_SESSION['usuario_id'])) {
+        http_response_code(403);
+        echo json_encode(['exito' => false, 'error' => 'Sesión no válida']);
+        exit();
+    }
+
+    $docId       = intval($_POST['documento_id'] ?? 0);
+    $docTit      = trim($_POST['documento_titulo'] ?? '');
+    $tiempoSeg   = max(0, intval($_POST['tiempo_segundos'] ?? 0));
+    $vioCompleto = intval($_POST['vio_completo'] ?? 0) ? 1 : 0;
+    $porcVisto   = max(0, min(100, intval($_POST['porcentaje_visto'] ?? ($vioCompleto ? 100 : 0))));
+    $lecturaId   = intval($_POST['lectura_id'] ?? 0);
+    $usrId       = intval($_SESSION['usuario_id']);
+    $usrNom      = $_SESSION['usuario_nombre'] ?? ($_SESSION['nombre'] ?? 'Colaborador');
+    $usrLog      = $_SESSION['usuario_login'] ?? ($_SESSION['usuario'] ?? 'usuario');
+    $ip          = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+
+    if ($pdo && $docId > 0) {
+        try {
+            $st = $pdo->prepare("INSERT INTO compliance_lecturas (documento_id, documento_titulo, usuario_id, usuario_nombre, usuario_login, agencia_clave, agencia, tiempo_segundos, vio_completo, porcentaje_visto, ip, origen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $st->execute([$docId, $docTit, $usrId, $usrNom, $usrLog, $identidad['agencia_clave'], $identidad['agencia_nombre'], $tiempoSeg, $vioCompleto, $porcVisto, $ip, $identidad['dominio']]);
+        } catch (Throwable $e) {}
+    }
+
+    $respCentral = llamarCentralCompliance('https://portal.grupohuerta.mx/api_compliance.php?action=registrar_lectura', [
+        'token' => 'GH_COMPLIANCE_SEGURA_2026',
+        'dominio' => $identidad['dominio'],
+        'agencia_clave' => $identidad['agencia_clave'],
+        'agencia_nombre' => $identidad['agencia_nombre'],
+        'agencia_token' => $identidad['agencia_token'],
+        'documento_id' => $docId,
+        'documento_titulo' => $docTit,
+        'usuario_id' => $usrId,
+        'usuario_nombre' => $usrNom,
+        'usuario_login' => $usrLog,
+        'agencia' => $identidad['agencia_nombre'],
+        'tiempo_segundos' => $tiempoSeg,
+        'vio_completo' => $vioCompleto,
+        'porcentaje_visto' => $porcVisto,
+        'lectura_id' => $lecturaId,
+        'ip' => $ip,
+        'origen' => $identidad['dominio']
+    ]);
+
+    echo $respCentral ?: json_encode(['exito' => true]);
     exit();
 }
 

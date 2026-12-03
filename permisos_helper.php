@@ -802,7 +802,11 @@ function asegurarTablaCompliance($pdo = null) {
                     usuario_id INTEGER,
                     usuario_nombre TEXT NOT NULL,
                     usuario_login TEXT NOT NULL,
+                    agencia_clave TEXT DEFAULT '',
                     agencia TEXT NOT NULL,
+                    tiempo_segundos INTEGER DEFAULT 0,
+                    vio_completo INTEGER DEFAULT 0,
+                    porcentaje_visto INTEGER DEFAULT 0,
                     ip TEXT NOT NULL,
                     origen TEXT DEFAULT 'Portal Central GH',
                     fecha_lectura DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -818,6 +822,7 @@ function asegurarTablaCompliance($pdo = null) {
                     usuario_nombre TEXT NOT NULL,
                     usuario_login TEXT NOT NULL,
                     calificacion INTEGER DEFAULT 100,
+                    tiempo_segundos INTEGER DEFAULT 0,
                     completado INTEGER DEFAULT 1,
                     respuestas_json TEXT,
                     ip TEXT NOT NULL,
@@ -879,12 +884,17 @@ function asegurarTablaCompliance($pdo = null) {
                     `usuario_id` INT NULL,
                     `usuario_nombre` VARCHAR(150) NOT NULL,
                     `usuario_login` VARCHAR(100) NOT NULL,
+                    `agencia_clave` VARCHAR(100) DEFAULT '',
                     `agencia` VARCHAR(100) NOT NULL,
+                    `tiempo_segundos` INT DEFAULT 0,
+                    `vio_completo` TINYINT(1) DEFAULT 0,
+                    `porcentaje_visto` INT DEFAULT 0,
                     `ip` VARCHAR(50) NOT NULL,
-                    `origen` VARCHAR(50) DEFAULT 'Portal Central GH',
+                    `origen` VARCHAR(100) DEFAULT 'Portal Central GH',
                     `fecha_lectura` DATETIME DEFAULT CURRENT_TIMESTAMP,
                     INDEX `idx_comp_doc` (`documento_id`),
                     INDEX `idx_comp_usr` (`usuario_login`),
+                    INDEX `idx_comp_ag_lec` (`agencia_clave`),
                     INDEX `idx_comp_fec` (`fecha_lectura`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -898,6 +908,7 @@ function asegurarTablaCompliance($pdo = null) {
                     `usuario_nombre` VARCHAR(150) NOT NULL,
                     `usuario_login` VARCHAR(100) NOT NULL,
                     `calificacion` INT DEFAULT 100,
+                    `tiempo_segundos` INT DEFAULT 0,
                     `completado` TINYINT(1) DEFAULT 1,
                     `respuestas_json` LONGTEXT NULL,
                     `ip` VARCHAR(50) NOT NULL,
@@ -937,6 +948,11 @@ function asegurarTablaCompliance($pdo = null) {
         try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN curso_contenido TEXT NULL"); } catch (Throwable $t) {}
         try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN curso_url TEXT NULL"); } catch (Throwable $t) {}
         try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN duracion_minutos INT DEFAULT 0"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_cursos_progreso ADD COLUMN tiempo_segundos INT DEFAULT 0"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_lecturas ADD COLUMN agencia_clave VARCHAR(100) DEFAULT ''"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_lecturas ADD COLUMN tiempo_segundos INT DEFAULT 0"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_lecturas ADD COLUMN vio_completo TINYINT(1) DEFAULT 0"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_lecturas ADD COLUMN porcentaje_visto INT DEFAULT 0"); } catch (Throwable $t) {}
         try { $pdo->exec("ALTER TABLE compliance_documentos CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"); } catch (Throwable $t) {}
         try {
             $pdo->exec("UPDATE compliance_documentos SET imagen_url = 'uploads/compliance/aviso_AV-01.svg' WHERE codigo = 'AV-01' AND (imagen_url IS NULL OR imagen_url = '')");

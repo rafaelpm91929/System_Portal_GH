@@ -417,9 +417,10 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
                                 </button>
                             <?php else: ?>
                                 <?php if (!empty($item['archivo_url'])): ?>
-                                    <a href="<?php echo $streamUrl; ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-grow-1">
+                                    <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1"
+                                            onclick='abrirDocumentoVisor(<?php echo htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8"); ?>, <?php echo htmlspecialchars(json_encode($streamUrl), ENT_QUOTES, "UTF-8"); ?>)'>
                                         <i class="bi bi-eye me-1"></i> Visualizar
-                                    </a>
+                                    </button>
                                     <a href="<?php echo $streamUrl; ?>" download class="btn btn-sm btn-blue">
                                         <i class="bi bi-download"></i>
                                     </a>
@@ -438,9 +439,14 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
 <div class="modal fade" id="modalRealizarCurso" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
-            <div class="modal-header border-light-subtle bg-primary bg-opacity-10">
+            <div class="modal-header border-light-subtle bg-primary bg-opacity-10 d-flex justify-content-between align-items-center">
                 <h5 class="modal-title text-primary fw-bold" id="cursoModalTitulo">Curso</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" id="cursoTimerBadge">
+                        <i class="bi bi-stopwatch me-1"></i>00:00
+                    </span>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
             </div>
             <div class="modal-body">
                 <p class="small text-secondary" id="cursoModalDesc"></p>
@@ -466,10 +472,26 @@ $itemsVista = $arbol[$ramaActiva][$subActiva] ?? [];
 <script>
 let cursoActual = null;
 let preguntasActuales = [];
+let cursoInicioMs = 0;
+let cursoTimerInt = null;
+
+function formatearSegundos(seg) {
+    const m = String(Math.floor(seg / 60)).padStart(2, '0');
+    const s = String(seg % 60).padStart(2, '0');
+    return `${m}:${s}`;
+}
 
 function abrirCurso(item, streamUrl) {
     cursoActual = item;
     preguntasActuales = [];
+    cursoInicioMs = Date.now();
+    if (cursoTimerInt) clearInterval(cursoTimerInt);
+    const badgeTimer = document.getElementById('cursoTimerBadge');
+    if (badgeTimer) badgeTimer.innerHTML = '<i class="bi bi-stopwatch me-1"></i>00:00';
+    cursoTimerInt = setInterval(() => {
+        const s = Math.max(0, Math.floor((Date.now() - cursoInicioMs) / 1000));
+        if (badgeTimer) badgeTimer.innerHTML = `<i class="bi bi-stopwatch me-1"></i>${formatearSegundos(s)}`;
+    }, 1000);
     document.getElementById('cursoModalTitulo').textContent = item.titulo || 'Curso';
     document.getElementById('cursoModalDesc').textContent = item.descripcion || '';
     const msgBox = document.getElementById('cursoResultadoMsg');
@@ -593,11 +615,15 @@ function enviarCursoCompletado() {
         calificacion = calificables > 0 ? Math.round((aciertos / calificables) * 100) : 100;
     }
 
+    const tiempoSeg = cursoInicioMs > 0 ? Math.max(1, Math.round((Date.now() - cursoInicioMs) / 1000)) : 1;
+    if (cursoTimerInt) { clearInterval(cursoTimerInt); cursoTimerInt = null; }
+
     const fd = new FormData();
     fd.append('action', 'registrar_curso');
     fd.append('curso_id', cursoActual.id);
     fd.append('curso_titulo', cursoActual.titulo);
     fd.append('calificacion', calificacion);
+    fd.append('tiempo_segundos', tiempoSeg);
     fd.append('respuestas_json', JSON.stringify(respuestas));
 
     fetch('api_compliance.php', { method: 'POST', body: fd })
@@ -667,5 +693,132 @@ function enviarComentarioCentral() {
         </div>
     </div>
 </div>
+<!-- MODAL VISOR DE DOCUMENTOS CON BITÁCORA DE TIEMPO Y LECTURA COMPLETA -->
+<div class="modal fade" id="modalVerDocumento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header border-light-subtle bg-primary bg-opacity-10 d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="modal-title text-primary fw-bold m-0" id="docVisorTitulo">Documento</h5>
+                    <div class="small text-secondary" id="docVisorSub"></div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" id="docTimerBadge">
+                        <i class="bi bi-stopwatch me-1"></i>00:00
+                    </span>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <div class="modal-body" id="docVisorBody" style="min-height: 460px;"></div>
+            <div class="modal-footer border-light-subtle d-flex justify-content-between align-items-center">
+                <div class="small text-secondary" id="docLecturaEstadoTxt">
+                    <i class="bi bi-info-circle me-1"></i> Tu tiempo de lectura se está registrando en la bitácora.
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="#" id="docVisorDescargarBtn" download class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-download me-1"></i> Descargar
+                    </a>
+                    <button type="button" class="btn btn-success btn-sm fw-bold" id="btnConfirmarLecturaDoc" onclick="marcarLecturaCompleta()">
+                        <i class="bi bi-check2-all me-1"></i> Confirmar lectura completa
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let docActual = null;
+let docInicioMs = 0;
+let docTimerInt = null;
+let docLecturaId = 0;
+let docVioCompleto = 0;
+
+function abrirDocumentoVisor(item, streamUrl) {
+    docActual = item;
+    docInicioMs = Date.now();
+    docLecturaId = 0;
+    docVioCompleto = 0;
+    if (docTimerInt) clearInterval(docTimerInt);
+
+    document.getElementById('docVisorTitulo').textContent = item.titulo || 'Documento';
+    document.getElementById('docVisorSub').textContent = `${item.codigo || ''} · v${item.version || '1.0'}`;
+    document.getElementById('docVisorDescargarBtn').href = streamUrl;
+    const btnConf = document.getElementById('btnConfirmarLecturaDoc');
+    btnConf.disabled = false;
+    btnConf.classList.remove('btn-outline-success');
+    btnConf.classList.add('btn-success');
+    btnConf.innerHTML = '<i class="bi bi-check2-all me-1"></i> Confirmar lectura completa';
+    document.getElementById('docLecturaEstadoTxt').innerHTML = '<i class="bi bi-info-circle me-1"></i> Tu tiempo de lectura se está registrando en la bitácora.';
+
+    const badge = document.getElementById('docTimerBadge');
+    badge.innerHTML = '<i class="bi bi-stopwatch me-1"></i>00:00';
+    docTimerInt = setInterval(() => {
+        const s = Math.max(0, Math.floor((Date.now() - docInicioMs) / 1000));
+        badge.innerHTML = `<i class="bi bi-stopwatch me-1"></i>${formatearSegundos(s)}`;
+    }, 1000);
+
+    const ext = (item.archivo_tipo || 'pdf').toLowerCase();
+    const body = document.getElementById('docVisorBody');
+    if (ext === 'pdf') {
+        body.innerHTML = `<iframe src="${streamUrl}" class="w-100 rounded border border-light-subtle" style="height:520px;"></iframe>`;
+    } else if (['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'].includes(ext)) {
+        body.innerHTML = `<div class="text-center"><img src="${streamUrl}" class="img-fluid rounded border border-light-subtle" style="max-height:520px;"></div>`;
+    } else {
+        body.innerHTML = `<div class="text-center py-5">
+            <i class="bi bi-file-earmark-text display-1 text-primary opacity-50"></i>
+            <h5 class="mt-3 fw-bold text-dark">${item.titulo || 'Documento'} (${ext.toUpperCase()})</h5>
+            <p class="text-secondary small mb-3">${item.descripcion || 'Descarga el archivo para revisarlo y confirma tu lectura completa.'}</p>
+            <a href="${streamUrl}" download class="btn btn-blue rounded-pill px-4"><i class="bi bi-download me-1"></i>Descargar Archivo</a>
+        </div>`;
+    }
+
+    // Registrar inicio de lectura
+    enviarBitacoraLectura(0, 0);
+
+    const modalEl = document.getElementById('modalVerDocumento');
+    modalEl.removeEventListener('hidden.bs.modal', onCerrarVisorDocumento);
+    modalEl.addEventListener('hidden.bs.modal', onCerrarVisorDocumento);
+    new bootstrap.Modal(modalEl).show();
+}
+
+function marcarLecturaCompleta() {
+    docVioCompleto = 1;
+    const seg = docInicioMs > 0 ? Math.max(1, Math.round((Date.now() - docInicioMs) / 1000)) : 1;
+    enviarBitacoraLectura(seg, 1);
+    const btnConf = document.getElementById('btnConfirmarLecturaDoc');
+    btnConf.disabled = true;
+    btnConf.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Lectura completa confirmada';
+    document.getElementById('docLecturaEstadoTxt').innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Lectura completa registrada (${formatearSegundos(seg)}).</span>`;
+}
+
+function onCerrarVisorDocumento() {
+    if (docTimerInt) { clearInterval(docTimerInt); docTimerInt = null; }
+    if (!docActual) return;
+    const seg = docInicioMs > 0 ? Math.max(1, Math.round((Date.now() - docInicioMs) / 1000)) : 1;
+    enviarBitacoraLectura(seg, docVioCompleto);
+    docActual = null;
+}
+
+function enviarBitacoraLectura(tiempoSeg, vioCompleto) {
+    if (!docActual) return;
+    const fd = new FormData();
+    fd.append('action', 'registrar_lectura');
+    fd.append('documento_id', docActual.id);
+    fd.append('documento_titulo', docActual.titulo || '');
+    fd.append('tiempo_segundos', tiempoSeg);
+    fd.append('vio_completo', vioCompleto);
+    fd.append('porcentaje_visto', vioCompleto ? 100 : 50);
+    if (docLecturaId > 0) fd.append('lectura_id', docLecturaId);
+
+    fetch('api_compliance.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.lectura_id) docLecturaId = res.lectura_id;
+        })
+        .catch(() => {});
+}
+</script>
 </body>
 </html>
