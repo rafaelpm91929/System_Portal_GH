@@ -174,7 +174,51 @@ foreach (array_slice($todosAgItems, 0, 20) as $agIt) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
     <style>
+        @media print {
+            html, body { display: none !important; visibility: hidden !important; }
+        }
+        .shield-viewer-wrap {
+            position: relative;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .shield-blackout {
+            position: absolute;
+            inset: 0;
+            background: #000000;
+            color: #ffffff;
+            z-index: 60;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            border-radius: 8px;
+        }
+        .pdf-canvas-page {
+            display: block;
+            margin: 0 auto 14px auto;
+            max-width: 100%;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+            border-radius: 6px;
+        }
+        .shield-watermark {
+            position: sticky;
+            top: 40%;
+            pointer-events: none;
+            text-align: center;
+            opacity: 0.14;
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #1e3a8a;
+            transform: rotate(-18deg);
+            z-index: 10;
+            height: 0;
+            overflow: visible;
+        }
         :root {
             --bg-page: #f4f7fb;
             --bg-panel: #ffffff;
@@ -309,7 +353,7 @@ foreach (array_slice($todosAgItems, 0, 20) as $agIt) {
         .modal-content { background: #ffffff; color: #0f172a; border: 1px solid var(--border-blue); }
     </style>
 </head>
-<body>
+<body oncontextmenu="return false;" ondragstart="return false;">
 
 <header class="topbar-ag">
     <div class="d-flex align-items-center gap-2 fw-bold text-white">
@@ -467,11 +511,8 @@ foreach (array_slice($todosAgItems, 0, 20) as $agIt) {
                                 <?php if (!empty($item['archivo_url'])): ?>
                                     <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1"
                                             onclick='abrirDocumentoVisor(<?php echo htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8"); ?>, <?php echo htmlspecialchars(json_encode($streamUrl), ENT_QUOTES, "UTF-8"); ?>)'>
-                                        <i class="bi bi-eye me-1"></i> Visualizar
+                                        <i class="bi bi-shield-lock me-1"></i> Visualizar (Protegido)
                                     </button>
-                                    <a href="<?php echo $streamUrl; ?>" download class="btn btn-sm btn-blue">
-                                        <i class="bi bi-download"></i>
-                                    </a>
                                 <?php endif; ?>
                             <?php endif; ?>
                         </div>
@@ -496,7 +537,12 @@ foreach (array_slice($todosAgItems, 0, 20) as $agIt) {
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
             </div>
-            <div class="modal-body">
+            <div class="modal-body shield-viewer-wrap" id="cursoShieldWrap">
+                <div class="shield-blackout" id="cursoBlackoutOverlay">
+                    <i class="bi bi-shield-lock-fill fs-1 text-primary mb-2"></i>
+                    <div class="fw-bold">Contenido Protegido</div>
+                    <div class="small text-secondary mt-1">Mantén el cursor dentro del visor para continuar visualizando el curso.</div>
+                </div>
                 <p class="small text-secondary" id="cursoModalDesc"></p>
                 <div id="cursoMaterialBox" class="mb-3"></div>
                 <div id="cursoQuizBox" class="d-none">
@@ -552,7 +598,7 @@ function abrirCurso(item, streamUrl) {
         if (cUrl.startsWith('uploads/')) {
             const vidExt = cUrl.split('.').pop().toLowerCase();
             const vidStream = `api_compliance.php?action=stream_archivo&id=${item.id}&campo=video&ext=${encodeURIComponent(vidExt)}`;
-            matHtml += `<div class="mb-3"><label class="small fw-bold text-primary mb-1 d-block"><i class="bi bi-camera-video me-1"></i>Video del Curso</label><video controls class="w-100 rounded border border-light-subtle" style="max-height:360px;"><source src="${vidStream}" type="video/${vidExt === 'mov' ? 'mp4' : vidExt}"></video></div>`;
+            matHtml += `<div class="mb-3"><label class="small fw-bold text-primary mb-1 d-block"><i class="bi bi-camera-video me-1"></i>Video del Curso</label><video controls controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;" class="w-100 rounded border border-light-subtle" style="max-height:360px;"><source src="${vidStream}" type="video/${vidExt === 'mov' ? 'mp4' : vidExt}"></video></div>`;
         } else {
             // Detectar YouTube para embed directo
             const ytMatch = cUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/);
@@ -564,20 +610,24 @@ function abrirCurso(item, streamUrl) {
         }
     }
 
+    let cursoTienePdf = false;
     if (item.archivo_url) {
         const ext = (item.archivo_tipo || '').toLowerCase();
         if (ext === 'mp4' || ext === 'webm' || ext === 'mov') {
-            matHtml += `<video controls class="w-100 rounded mb-3 border border-light-subtle" style="max-height:360px;"><source src="${streamUrl}" type="video/${ext === 'mov' ? 'mp4' : ext}"></video>`;
+            matHtml += `<video controls controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;" class="w-100 rounded mb-3 border border-light-subtle" style="max-height:360px;"><source src="${streamUrl}" type="video/${ext === 'mov' ? 'mp4' : ext}"></video>`;
         } else if (ext === 'pdf') {
-            matHtml += `<div class="mb-3"><label class="small fw-bold text-primary mb-1 d-block"><i class="bi bi-file-earmark-pdf me-1"></i>Presentación / Material PDF</label><iframe src="${streamUrl}" class="w-100 rounded border border-light-subtle" style="height:380px;"></iframe></div>`;
+            cursoTienePdf = true;
+            matHtml += `<div class="mb-3"><label class="small fw-bold text-primary mb-1 d-block"><i class="bi bi-shield-lock me-1"></i>Presentación / Material PDF (Protegido)</label><div id="cursoPdfBlindadoBox" class="border border-light-subtle rounded p-2 bg-light" style="max-height:380px; overflow-y:auto;"></div></div>`;
         } else {
-            matHtml += `<div class="mb-3 p-3 rounded bg-light border border-light-subtle d-flex justify-content-between align-items-center">
-                <span class="small fw-bold text-dark"><i class="bi bi-file-earmark-slides text-primary me-2"></i>Presentación / Material (${ext.toUpperCase()})</span>
-                <a href="${streamUrl}" download class="btn btn-outline-primary btn-sm rounded-pill px-3"><i class="bi bi-download me-1"></i>Descargar Presentación</a>
+            matHtml += `<div class="mb-3 p-3 rounded bg-light border border-light-subtle">
+                <span class="small fw-bold text-dark"><i class="bi bi-file-earmark-slides text-primary me-2"></i>Presentación / Material (${ext.toUpperCase()}) · Solo consulta en plataforma</span>
             </div>`;
         }
     }
     document.getElementById('cursoMaterialBox').innerHTML = matHtml || '<div class="text-secondary small">Lee las instrucciones y finaliza el curso para registrar tu cumplimiento.</div>';
+    if (cursoTienePdf) {
+        renderizarPdfBlindado(streamUrl, document.getElementById('cursoPdfBlindadoBox'));
+    }
 
     // Preguntas estilo Google Forms (JSON o formato clásico con |)
     const rawQ = (item.curso_contenido || '').trim();
@@ -757,15 +807,19 @@ function enviarComentarioCentral() {
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
             </div>
-            <div class="modal-body" id="docVisorBody" style="min-height: 460px;"></div>
+            <div class="modal-body shield-viewer-wrap" id="docShieldWrap" style="min-height: 480px;">
+                <div class="shield-blackout" id="docBlackoutOverlay">
+                    <i class="bi bi-shield-lock-fill fs-1 text-primary mb-2"></i>
+                    <div class="fw-bold">Documento Protegido por Copyright</div>
+                    <div class="small text-secondary mt-1">Coloca el cursor dentro del documento para visualizarlo. Impresión, descarga y capturas deshabilitadas.</div>
+                </div>
+                <div id="docVisorBody"></div>
+            </div>
             <div class="modal-footer border-light-subtle d-flex justify-content-between align-items-center">
                 <div class="small text-secondary" id="docLecturaEstadoTxt">
-                    <i class="bi bi-info-circle me-1"></i> Tu tiempo de lectura se está registrando en la bitácora.
+                    <i class="bi bi-shield-lock text-primary me-1"></i> Visor protegido (sin descarga ni impresión). Tiempo registrado en bitácora.
                 </div>
                 <div class="d-flex gap-2">
-                    <a href="#" id="docVisorDescargarBtn" download class="btn btn-outline-primary btn-sm">
-                        <i class="bi bi-download me-1"></i> Descargar
-                    </a>
                     <button type="button" class="btn btn-success btn-sm fw-bold" id="btnConfirmarLecturaDoc" onclick="marcarLecturaCompleta()">
                         <i class="bi bi-check2-all me-1"></i> Confirmar lectura completa
                     </button>
@@ -777,6 +831,101 @@ function enviarComentarioCentral() {
 </div>
 
 <script>
+if (typeof pdfjsLib !== 'undefined') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+}
+
+const marcaAguaTexto = <?php echo json_encode($agenciaNombre . ' · ' . $nombreUsuario . ' · ' . date('d/m/Y')); ?>;
+
+async function renderizarPdfBlindado(url, container) {
+    if (!container) return;
+    container.innerHTML = '<div class="text-center py-5 text-secondary"><div class="spinner-border text-primary mb-2"></div><div>Cargando documento protegido...</div></div>';
+    if (typeof pdfjsLib === 'undefined') {
+        container.innerHTML = '<div class="alert alert-warning">No se pudo cargar el visor protegido PDF.js.</div>';
+        return;
+    }
+    try {
+        const pdf = await pdfjsLib.getDocument({ url: url, withCredentials: true }).promise;
+        container.innerHTML = `<div class="shield-watermark">${marcaAguaTexto}</div>`;
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1.35 });
+            const canvas = document.createElement('canvas');
+            canvas.className = 'pdf-canvas-page';
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            canvas.oncontextmenu = () => false;
+            const ctx = canvas.getContext('2d');
+            await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+            container.appendChild(canvas);
+        }
+    } catch (e) {
+        container.innerHTML = '<div class="alert alert-danger">No se pudo renderizar el documento protegido.</div>';
+    }
+}
+
+// PROTECCIÓN ANTI-CAPTURAS, ANTI-IMPRPANT Y BLACKOUT FUERA DEL CURSOR
+let shieldBloqueoManualMs = 0;
+
+function mostrarBlackout(el, mostrar) {
+    if (!el) return;
+    if (mostrar || Date.now() < shieldBloqueoManualMs) {
+        el.style.display = 'flex';
+    } else {
+        el.style.display = 'none';
+    }
+}
+
+function conectarShieldVisor(wrapId, overlayId) {
+    const wrap = document.getElementById(wrapId);
+    const overlay = document.getElementById(overlayId);
+    if (!wrap || !overlay) return;
+    wrap.onmouseleave = () => mostrarBlackout(overlay, true);
+    wrap.onmouseenter = () => {
+        if (document.hasFocus()) mostrarBlackout(overlay, false);
+    };
+    wrap.onmousemove = () => {
+        if (document.hasFocus() && Date.now() >= shieldBloqueoManualMs) mostrarBlackout(overlay, false);
+    };
+}
+
+function blackoutTodosLosVisores(duracionMs) {
+    if (duracionMs > 0) shieldBloqueoManualMs = Date.now() + duracionMs;
+    ['docBlackoutOverlay', 'cursoBlackoutOverlay'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'flex';
+    });
+}
+
+window.addEventListener('blur', () => blackoutTodosLosVisores(0));
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) blackoutTodosLosVisores(0);
+});
+document.addEventListener('keyup', (e) => {
+    if (e.key === 'PrintScreen' || e.keyCode === 44 || e.key === 'Snapshot') {
+        blackoutTodosLosVisores(3000);
+        try { navigator.clipboard.writeText('Contenido protegido - Prohibida su captura'); } catch (err) {}
+    }
+});
+document.addEventListener('keydown', (e) => {
+    const k = (e.key || '').toLowerCase();
+    if (
+        e.key === 'PrintScreen' || e.keyCode === 44 ||
+        (e.shiftKey && (e.metaKey || e.ctrlKey) && k === 's') ||
+        ((e.ctrlKey || e.metaKey) && ['p', 's', 'u', 'c'].includes(k)) ||
+        e.key === 'F12'
+    ) {
+        e.preventDefault();
+        blackoutTodosLosVisores(3000);
+        return false;
+    }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    conectarShieldVisor('docShieldWrap', 'docBlackoutOverlay');
+    conectarShieldVisor('cursoShieldWrap', 'cursoBlackoutOverlay');
+});
+
 let docActual = null;
 let docInicioMs = 0;
 let docTimerInt = null;
@@ -792,13 +941,12 @@ function abrirDocumentoVisor(item, streamUrl) {
 
     document.getElementById('docVisorTitulo').textContent = item.titulo || 'Documento';
     document.getElementById('docVisorSub').textContent = `${item.codigo || ''} · v${item.version || '1.0'}`;
-    document.getElementById('docVisorDescargarBtn').href = streamUrl;
     const btnConf = document.getElementById('btnConfirmarLecturaDoc');
     btnConf.disabled = false;
     btnConf.classList.remove('btn-outline-success');
     btnConf.classList.add('btn-success');
     btnConf.innerHTML = '<i class="bi bi-check2-all me-1"></i> Confirmar lectura completa';
-    document.getElementById('docLecturaEstadoTxt').innerHTML = '<i class="bi bi-info-circle me-1"></i> Tu tiempo de lectura se está registrando en la bitácora.';
+    document.getElementById('docLecturaEstadoTxt').innerHTML = '<i class="bi bi-shield-lock text-primary me-1"></i> Visor protegido (sin descarga ni impresión). Tiempo registrado en bitácora.';
 
     const badge = document.getElementById('docTimerBadge');
     badge.innerHTML = '<i class="bi bi-stopwatch me-1"></i>00:00';
@@ -810,17 +958,20 @@ function abrirDocumentoVisor(item, streamUrl) {
     const ext = (item.archivo_tipo || 'pdf').toLowerCase();
     const body = document.getElementById('docVisorBody');
     if (ext === 'pdf') {
-        body.innerHTML = `<iframe src="${streamUrl}" class="w-100 rounded border border-light-subtle" style="height:520px;"></iframe>`;
+        body.innerHTML = `<div id="docPdfCanvasWrap" class="bg-light rounded p-2 border border-light-subtle" style="max-height:540px; overflow-y:auto;"></div>`;
+        renderizarPdfBlindado(streamUrl, document.getElementById('docPdfCanvasWrap'));
     } else if (['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'].includes(ext)) {
-        body.innerHTML = `<div class="text-center"><img src="${streamUrl}" class="img-fluid rounded border border-light-subtle" style="max-height:520px;"></div>`;
+        body.innerHTML = `<div class="text-center position-relative"><div class="shield-watermark">${marcaAguaTexto}</div><img src="${streamUrl}" draggable="false" oncontextmenu="return false;" class="img-fluid rounded border border-light-subtle" style="max-height:520px; pointer-events:none;"></div>`;
     } else {
         body.innerHTML = `<div class="text-center py-5">
-            <i class="bi bi-file-earmark-text display-1 text-primary opacity-50"></i>
+            <i class="bi bi-shield-lock display-1 text-primary opacity-50"></i>
             <h5 class="mt-3 fw-bold text-dark">${item.titulo || 'Documento'} (${ext.toUpperCase()})</h5>
-            <p class="text-secondary small mb-3">${item.descripcion || 'Descarga el archivo para revisarlo y confirma tu lectura completa.'}</p>
-            <a href="${streamUrl}" download class="btn btn-blue rounded-pill px-4"><i class="bi bi-download me-1"></i>Descargar Archivo</a>
+            <p class="text-secondary small mb-0">${item.descripcion || 'Documento protegido. Revisa la información y confirma tu lectura completa.'}</p>
         </div>`;
     }
+
+    // Iniciar blackout si el cursor no está dentro del visor todavía
+    mostrarBlackout(document.getElementById('docBlackoutOverlay'), false);
 
     // Registrar inicio de lectura
     enviarBitacoraLectura(0, 0);
