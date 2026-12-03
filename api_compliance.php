@@ -426,4 +426,40 @@ if ($action === 'registrar_lectura' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// 5. ENVIAR COMENTARIO O NOTIFICACIÓN DESDE AGENCIA
+if ($action === 'enviar_comentario' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!isset($_SESSION['usuario_id']) && !$esPeticionAgenciaAutorizada) {
+        http_response_code(403);
+        echo json_encode(['exito' => false, 'error' => 'No autorizado']);
+        exit();
+    }
+    if (!$pdo) {
+        echo json_encode(['exito' => false, 'error' => 'Sin conexión']);
+        exit();
+    }
+
+    $msg = trim($_POST['mensaje'] ?? '');
+    if ($msg === '') {
+        echo json_encode(['exito' => false, 'error' => 'El mensaje no puede estar vacío']);
+        exit();
+    }
+
+    $agenciaResuelta = resolverAgenciaCompliance($CATALOGO_AGENCIAS, $dominioReq, $agenciaClaveReq, $agenciaNomReq, $agenciaTokReq);
+    $agClave  = $agenciaResuelta['id'] ?? ($agenciaClaveReq ?: 'general');
+    $agNombre = $agenciaResuelta['nombre'] ?? ($agenciaNomReq ?: $agClave);
+    $usrNom   = trim($_POST['usuario_nombre'] ?? ($_SESSION['usuario_nombre'] ?? 'Colaborador'));
+    $usrLog   = trim($_POST['usuario_login'] ?? ($_SESSION['usuario_login'] ?? 'usuario'));
+
+    try {
+        $st = $pdo->prepare("INSERT INTO compliance_comentarios (agencia_clave, agencia_nombre, usuario_nombre, usuario_login, mensaje, estado) VALUES (?, ?, ?, ?, ?, 'Pendiente')");
+        $st->execute([$agClave, $agNombre, $usrNom, $usrLog, $msg]);
+        echo json_encode(['exito' => true, 'mensaje' => 'Comentario enviado a Compliance Central']);
+        exit();
+    } catch (Throwable $e) {
+        echo json_encode(['exito' => false, 'error' => $e->getMessage()]);
+        exit();
+    }
+}
+
 echo json_encode(['exito' => false, 'error' => 'Acción no válida']);
