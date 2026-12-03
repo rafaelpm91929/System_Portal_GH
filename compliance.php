@@ -1335,7 +1335,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                             <th>Documento</th>
                             <th>Tiempo de Lectura</th>
                             <th>¿Lo vio todo?</th>
-                            <th>IP / Origen</th>
+                            <th>Origen</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1358,7 +1358,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                                         <span class="badge bg-warning text-dark"><i class="bi bi-eye me-1"></i>Parcial</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="small text-secondary"><?php echo htmlspecialchars($lec['ip']); ?> · <?php echo htmlspecialchars($lec['origen']); ?></td>
+                                <td class="small text-secondary"><?php echo htmlspecialchars($lec['origen']); ?></td>
                             </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>
