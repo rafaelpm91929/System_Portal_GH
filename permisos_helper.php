@@ -832,6 +832,13 @@ function asegurarTablaCompliance($pdo = null) {
                     titulo TEXT NOT NULL,
                     descripcion TEXT,
                     categoria TEXT DEFAULT 'General',
+                    agencia_clave TEXT DEFAULT '',
+                    agencia_nombre TEXT DEFAULT '',
+                    rama TEXT DEFAULT 'PLD',
+                    subseccion TEXT DEFAULT 'DOCUMENTOS',
+                    curso_contenido TEXT,
+                    curso_url TEXT,
+                    duracion_minutos INTEGER DEFAULT 0,
                     archivo_url TEXT,
                     imagen_url TEXT,
                     archivo_tipo TEXT DEFAULT 'pdf',
@@ -859,6 +866,23 @@ function asegurarTablaCompliance($pdo = null) {
                     origen TEXT DEFAULT 'Portal Central GH',
                     fecha_lectura DATETIME DEFAULT CURRENT_TIMESTAMP
                 );
+
+                CREATE TABLE IF NOT EXISTS compliance_cursos_progreso (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    curso_id INTEGER NOT NULL,
+                    curso_titulo TEXT NOT NULL,
+                    agencia_clave TEXT NOT NULL,
+                    agencia_nombre TEXT NOT NULL,
+                    usuario_id INTEGER,
+                    usuario_nombre TEXT NOT NULL,
+                    usuario_login TEXT NOT NULL,
+                    calificacion INTEGER DEFAULT 100,
+                    completado INTEGER DEFAULT 1,
+                    respuestas_json TEXT,
+                    ip TEXT NOT NULL,
+                    origen TEXT DEFAULT 'Portal Central GH',
+                    fecha_completado DATETIME DEFAULT CURRENT_TIMESTAMP
+                );
             ");
         } else {
             $pdo->exec("
@@ -869,6 +893,13 @@ function asegurarTablaCompliance($pdo = null) {
                     `titulo` VARCHAR(255) NOT NULL,
                     `descripcion` TEXT NULL,
                     `categoria` VARCHAR(100) DEFAULT 'General',
+                    `agencia_clave` VARCHAR(100) DEFAULT '',
+                    `agencia_nombre` VARCHAR(150) DEFAULT '',
+                    `rama` VARCHAR(50) DEFAULT 'PLD',
+                    `subseccion` VARCHAR(50) DEFAULT 'DOCUMENTOS',
+                    `curso_contenido` LONGTEXT NULL,
+                    `curso_url` TEXT NULL,
+                    `duracion_minutos` INT DEFAULT 0,
                     `archivo_url` VARCHAR(255) NULL,
                     `imagen_url` VARCHAR(255) NULL,
                     `archivo_tipo` VARCHAR(20) DEFAULT 'pdf',
@@ -884,7 +915,9 @@ function asegurarTablaCompliance($pdo = null) {
                     `actualizado_en` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                     INDEX `idx_comp_tipo` (`tipo`),
                     INDEX `idx_comp_cat` (`categoria`),
-                    INDEX `idx_comp_est` (`estatus`)
+                    INDEX `idx_comp_est` (`estatus`),
+                    INDEX `idx_comp_ag` (`agencia_clave`),
+                    INDEX `idx_comp_rama` (`rama`, `subseccion`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
                 CREATE TABLE IF NOT EXISTS `compliance_lecturas` (
@@ -902,11 +935,38 @@ function asegurarTablaCompliance($pdo = null) {
                     INDEX `idx_comp_usr` (`usuario_login`),
                     INDEX `idx_comp_fec` (`fecha_lectura`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+                CREATE TABLE IF NOT EXISTS `compliance_cursos_progreso` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `curso_id` INT NOT NULL,
+                    `curso_titulo` VARCHAR(255) NOT NULL,
+                    `agencia_clave` VARCHAR(100) NOT NULL,
+                    `agencia_nombre` VARCHAR(150) NOT NULL,
+                    `usuario_id` INT NULL,
+                    `usuario_nombre` VARCHAR(150) NOT NULL,
+                    `usuario_login` VARCHAR(100) NOT NULL,
+                    `calificacion` INT DEFAULT 100,
+                    `completado` TINYINT(1) DEFAULT 1,
+                    `respuestas_json` LONGTEXT NULL,
+                    `ip` VARCHAR(50) NOT NULL,
+                    `origen` VARCHAR(100) DEFAULT 'Portal Agencia',
+                    `fecha_completado` DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    INDEX `idx_cur_id` (`curso_id`),
+                    INDEX `idx_cur_ag` (`agencia_clave`),
+                    INDEX `idx_cur_usr` (`usuario_login`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
             ");
         }
 
         try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN imagen_url VARCHAR(255) NULL"); } catch (Throwable $t) {}
         try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN estilo_fondo VARCHAR(50) DEFAULT 'negro_oro'"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN agencia_clave VARCHAR(100) DEFAULT ''"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN agencia_nombre VARCHAR(150) DEFAULT ''"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN rama VARCHAR(50) DEFAULT 'PLD'"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN subseccion VARCHAR(50) DEFAULT 'DOCUMENTOS'"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN curso_contenido TEXT NULL"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN curso_url TEXT NULL"); } catch (Throwable $t) {}
+        try { $pdo->exec("ALTER TABLE compliance_documentos ADD COLUMN duracion_minutos INT DEFAULT 0"); } catch (Throwable $t) {}
         try { $pdo->exec("ALTER TABLE compliance_documentos CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"); } catch (Throwable $t) {}
         try {
             $pdo->exec("UPDATE compliance_documentos SET imagen_url = 'uploads/compliance/aviso_AV-01.svg' WHERE codigo = 'AV-01' AND (imagen_url IS NULL OR imagen_url = '')");
