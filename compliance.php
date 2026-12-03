@@ -556,7 +556,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             display: flex;
             gap: 22px;
             width: max-content;
-            animation: deslizarAgencias 34s linear infinite;
+            animation: deslizarAgencias 95s linear infinite;
         }
         .gallery-viewport:hover .gallery-track,
         .gallery-track.paused {
