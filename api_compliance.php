@@ -128,7 +128,7 @@ if ($action === 'stream_archivo') {
 
     if ($pdo) {
         try {
-            $stmt = $pdo->prepare("SELECT archivo_url, imagen_url, archivo_tipo, titulo, agencia_clave FROM compliance_documentos WHERE id = ? AND estatus = 1 LIMIT 1");
+            $stmt = $pdo->prepare("SELECT archivo_url, imagen_url, curso_url, archivo_tipo, titulo, agencia_clave FROM compliance_documentos WHERE id = ? AND estatus = 1 LIMIT 1");
             $stmt->execute([$id]);
             $doc = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -144,6 +144,8 @@ if ($action === 'stream_archivo') {
                 $campoRuta = !empty($doc['archivo_url']) ? $doc['archivo_url'] : ($doc['imagen_url'] ?? '');
                 if (!empty($_GET['campo']) && $_GET['campo'] === 'imagen' && !empty($doc['imagen_url'])) {
                     $campoRuta = $doc['imagen_url'];
+                } elseif (!empty($_GET['campo']) && $_GET['campo'] === 'video' && !empty($doc['curso_url'])) {
+                    $campoRuta = $doc['curso_url'];
                 }
 
                 if (!empty($campoRuta)) {
@@ -168,6 +170,7 @@ if ($action === 'stream_archivo') {
                     'gif'  => 'image/gif',
                     'mp4'  => 'video/mp4',
                     'webm' => 'video/webm',
+                    'mov'  => 'video/quicktime',
                     'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                     'doc'  => 'application/msword',
                     'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

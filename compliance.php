@@ -121,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
                 if (isset($_FILES['archivo']) && $_FILES['archivo']['error'] === UPLOAD_ERR_OK) {
                     $nombreOriginal = $_FILES['archivo']['name'];
                     $ext = strtolower(pathinfo($nombreOriginal, PATHINFO_EXTENSION));
-                    $permitidos = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png', 'webp', 'svg', 'mp4', 'webm'];
+                    $permitidos = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png', 'webp', 'svg', 'mp4', 'webm', 'mov'];
 
                     if (!in_array($ext, $permitidos)) {
                         $error = "Formato de archivo no permitido ($ext).";
@@ -137,6 +137,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
                                 : round($tamBytes / 1024, 0) . ' KB';
                         } else {
                             $error = "No fue posible guardar el archivo en el servidor.";
+                        }
+                    }
+                }
+
+                // Procesar Video dedicado del Curso (opcional)
+                if (empty($error) && $subseccion === 'CURSOS' && isset($_FILES['video_curso']) && $_FILES['video_curso']['error'] === UPLOAD_ERR_OK) {
+                    $extVid = strtolower(pathinfo($_FILES['video_curso']['name'], PATHINFO_EXTENSION));
+                    if (!in_array($extVid, ['mp4', 'webm', 'mov'])) {
+                        $error = "Formato de video no permitido ($extVid). Usa MP4, WebM o MOV.";
+                    } else {
+                        $nomVid = 'curso_vid_' . time() . '_' . rand(100, 999) . '.' . $extVid;
+                        if (move_uploaded_file($_FILES['video_curso']['tmp_name'], $dirDestino . $nomVid)) {
+                            $cursoUrl = 'uploads/compliance/' . $nomVid;
+                        } else {
+                            $error = "No fue posible guardar el video del curso.";
                         }
                     }
                 }
@@ -1189,9 +1204,11 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                                         <i class="bi bi-download"></i>
                                     </a>
                                 <?php endif; ?>
-                                <?php if (!empty($item['curso_url'])): ?>
-                                    <a href="<?php echo htmlspecialchars($item['curso_url']); ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-grow-1">
-                                        <i class="bi bi-play-circle me-1"></i> Enlace Curso
+                                <?php if (!empty($item['curso_url'])):
+                                    $vidHref = (strpos($item['curso_url'], 'http') === 0) ? $item['curso_url'] : ('api_compliance.php?action=stream_archivo&id=' . intval($item['id']) . '&campo=video');
+                                ?>
+                                    <a href="<?php echo htmlspecialchars($vidHref); ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-grow-1">
+                                        <i class="bi bi-play-circle me-1"></i> Ver Video / Curso
                                     </a>
                                 <?php endif; ?>
                                 <?php if ($puedeEliminar): ?>
@@ -1221,7 +1238,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 <?php if ($puedeCrear): ?>
 <div class="modal fade" id="modalSubirCompliance" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <form method="POST" enctype="multipart/form-data" class="modal-content">
+        <form method="POST" enctype="multipart/form-data" class="modal-content" onsubmit="serializarPreguntasForm()">
             <div class="modal-header border-light-subtle bg-primary bg-opacity-10">
                 <h5 class="modal-title text-primary fw-bold"><i class="bi bi-cloud-upload me-2"></i>Publicar en Compliance Central</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -1278,8 +1295,8 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         <textarea name="descripcion" class="form-control" rows="2"></textarea>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label fw-bold">Archivo (PDF, Word, Excel, PPT, Video MP4)</label>
-                        <input type="file" name="archivo" class="form-control">
+                        <label class="form-label fw-bold" id="lblArchivoPrincipal">Archivo (PDF, Word, Excel, PPT, Video MP4)</label>
+                        <input type="file" name="archivo" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.svg,.mp4,.webm,.mov">
                     </div>
                     <div class="col-md-3">
                         <label class="form-label fw-bold">Versión</label>
@@ -1290,24 +1307,33 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         <input type="date" name="fecha_vigencia" class="form-control">
                     </div>
 
-                    <!-- Campos específicos para CURSOS -->
+                    <!-- Campos específicos para CURSOS (Video, Presentación y Formulario tipo Google Forms) -->
                     <div class="col-12 d-none" id="bloqueCursoCampos">
-                        <div class="p-3 rounded border border-primary border-opacity-25 bg-primary bg-opacity-10">
-                            <h6 class="text-primary fw-bold mb-2"><i class="bi bi-mortarboard me-1"></i> Configuración del Curso</h6>
-                            <div class="row g-2">
-                                <div class="col-md-8">
-                                    <label class="form-label small">Enlace externo del curso / video (opcional)</label>
-                                    <input type="url" name="curso_url" class="form-control form-control-sm" placeholder="https://...">
+                        <div class="p-3 rounded-3 border border-primary border-opacity-25 bg-primary bg-opacity-10">
+                            <h6 class="text-primary fw-bold mb-3"><i class="bi bi-mortarboard me-1"></i> Material y Evaluación del Curso (Estilo Google Forms)</h6>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-bold">Subir Video del Curso (MP4, WebM, MOV)</label>
+                                    <input type="file" name="video_curso" class="form-control form-control-sm" accept=".mp4,.webm,.mov">
                                 </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small">Duración estimada (min)</label>
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-bold">O Enlace de Video (YouTube / Vimeo / Drive)</label>
+                                    <input type="url" name="curso_url" class="form-control form-control-sm" placeholder="https://www.youtube.com/watch?v=...">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-bold">Duración (min)</label>
                                     <input type="number" name="duracion_minutos" class="form-control form-control-sm" value="15" min="1">
                                 </div>
-                                <div class="col-12">
-                                    <label class="form-label small">Evaluación rápida (opcional, formato: Pregunta | Opción A | Opción B | Opción C | Correcta 1-3, una por línea)</label>
-                                    <textarea name="curso_contenido_json" class="form-control form-control-sm" rows="3" placeholder="¿Qué significa PLD? | Prevención de Lavado de Dinero | Pago de Licencias | Plan de Datos | 1"></textarea>
-                                </div>
                             </div>
+
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small fw-bold text-dark"><i class="bi bi-ui-checks me-1 text-primary"></i>Preguntas de Evaluación</span>
+                                <button type="button" class="btn btn-sm btn-blue rounded-pill px-3" onclick="agregarPreguntaForm()">
+                                    <i class="bi bi-plus-lg me-1"></i> Agregar Pregunta
+                                </button>
+                            </div>
+                            <input type="hidden" name="curso_contenido_json" id="cursoContenidoJsonInput" value="">
+                            <div id="builderPreguntasContainer" class="d-flex flex-column gap-2"></div>
                         </div>
                     </div>
                 </div>
@@ -1327,13 +1353,138 @@ function toggleCamposCurso() {
     const sub = document.getElementById('modalSubseccion').value;
     const bloque = document.getElementById('bloqueCursoCampos');
     const tipo = document.getElementById('modalTipo');
+    const lbl = document.getElementById('lblArchivoPrincipal');
     if (sub === 'CURSOS') {
         bloque.classList.remove('d-none');
         tipo.value = 'curso';
+        if (lbl) lbl.textContent = 'Presentación o Material PDF (PPT, PPTX, PDF)';
     } else {
         bloque.classList.add('d-none');
         if (tipo.value === 'curso') tipo.value = 'documento';
+        if (lbl) lbl.textContent = 'Archivo (PDF, Word, Excel, PPT, Imagen)';
     }
+}
+
+let pregCounter = 0;
+function agregarPreguntaForm() {
+    const cont = document.getElementById('builderPreguntasContainer');
+    if (!cont) return;
+    const idx = pregCounter++;
+    const div = document.createElement('div');
+    div.className = 'card border border-primary border-opacity-25 bg-white p-3 pregunta-builder-card';
+    div.dataset.idx = idx;
+    div.innerHTML = `
+        <div class="d-flex gap-2 align-items-center mb-2">
+            <input type="text" class="form-control form-control-sm fw-semibold preg-texto" placeholder="Escribe la pregunta (estilo Google Forms)...">
+            <select class="form-select form-select-sm preg-tipo" style="width:170px;" onchange="cambiarTipoPreguntaForm(this)">
+                <option value="opcion_multiple">Opción múltiple</option>
+                <option value="verdadero_falso">Verdadero / Falso</option>
+                <option value="respuesta_corta">Respuesta corta</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('.pregunta-builder-card').remove()" title="Eliminar pregunta">
+                <i class="bi bi-trash"></i>
+            </button>
+        </div>
+        <div class="preg-opciones-box">
+            <div class="d-flex flex-column gap-1 opciones-lista">
+                <div class="d-flex align-items-center gap-2 opcion-row">
+                    <input type="radio" name="correcta_${idx}" value="0" checked title="Respuesta correcta">
+                    <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción 1">
+                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
+                </div>
+                <div class="d-flex align-items-center gap-2 opcion-row">
+                    <input type="radio" name="correcta_${idx}" value="1" title="Respuesta correcta">
+                    <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción 2">
+                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
+                </div>
+            </div>
+            <button type="button" class="btn btn-link btn-sm text-primary p-0 mt-1 text-decoration-none" onclick="agregarOpcionPregunta(this, ${idx})">
+                <i class="bi bi-plus-circle me-1"></i>Agregar opción
+            </button>
+            <div class="text-muted" style="font-size:0.72rem;">Marca el círculo de la respuesta correcta.</div>
+        </div>
+    `;
+    cont.appendChild(div);
+}
+
+function agregarOpcionPregunta(btn, idx) {
+    const box = btn.closest('.preg-opciones-box').querySelector('.opciones-lista');
+    const count = box.querySelectorAll('.opcion-row').length;
+    const row = document.createElement('div');
+    row.className = 'd-flex align-items-center gap-2 opcion-row';
+    row.innerHTML = `
+        <input type="radio" name="correcta_${idx}" value="${count}" title="Respuesta correcta">
+        <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción ${count + 1}">
+        <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
+    `;
+    box.appendChild(row);
+}
+
+function cambiarTipoPreguntaForm(sel) {
+    const card = sel.closest('.pregunta-builder-card');
+    const idx = card.dataset.idx;
+    const box = card.querySelector('.preg-opciones-box');
+    const tipo = sel.value;
+    if (tipo === 'respuesta_corta') {
+        box.innerHTML = '<div class="text-muted small fst-italic">El colaborador escribirá una respuesta abierta en este campo.</div>';
+    } else if (tipo === 'verdadero_falso') {
+        box.innerHTML = `
+            <div class="d-flex gap-3 align-items-center small">
+                <label class="d-flex align-items-center gap-1"><input type="radio" name="correcta_${idx}" value="0" checked> Verdadero (Correcta)</label>
+                <label class="d-flex align-items-center gap-1"><input type="radio" name="correcta_${idx}" value="1"> Falso (Correcta)</label>
+            </div>
+        `;
+    } else {
+        box.innerHTML = `
+            <div class="d-flex flex-column gap-1 opciones-lista">
+                <div class="d-flex align-items-center gap-2 opcion-row">
+                    <input type="radio" name="correcta_${idx}" value="0" checked title="Respuesta correcta">
+                    <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción 1">
+                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
+                </div>
+                <div class="d-flex align-items-center gap-2 opcion-row">
+                    <input type="radio" name="correcta_${idx}" value="1" title="Respuesta correcta">
+                    <input type="text" class="form-control form-control-sm opcion-texto" placeholder="Opción 2">
+                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="this.closest('.opcion-row').remove()"><i class="bi bi-x"></i></button>
+                </div>
+            </div>
+            <button type="button" class="btn btn-link btn-sm text-primary p-0 mt-1 text-decoration-none" onclick="agregarOpcionPregunta(this, ${idx})">
+                <i class="bi bi-plus-circle me-1"></i>Agregar opción
+            </button>
+        `;
+    }
+}
+
+function serializarPreguntasForm() {
+    const input = document.getElementById('cursoContenidoJsonInput');
+    if (!input) return;
+    const preguntas = [];
+    document.querySelectorAll('.pregunta-builder-card').forEach(card => {
+        const texto = (card.querySelector('.preg-texto')?.value || '').trim();
+        if (!texto) return;
+        const tipo = card.querySelector('.preg-tipo')?.value || 'opcion_multiple';
+        if (tipo === 'respuesta_corta') {
+            preguntas.push({ tipo, pregunta: texto, opciones: [], correcta: null });
+        } else if (tipo === 'verdadero_falso') {
+            const checked = card.querySelector('input[type="radio"]:checked');
+            preguntas.push({ tipo, pregunta: texto, opciones: ['Verdadero', 'Falso'], correcta: checked ? parseInt(checked.value, 10) : 0 });
+        } else {
+            const opciones = [];
+            let correcta = 0;
+            card.querySelectorAll('.opcion-row').forEach((row, i) => {
+                const opTxt = (row.querySelector('.opcion-texto')?.value || '').trim();
+                const radio = row.querySelector('input[type="radio"]');
+                if (opTxt) {
+                    if (radio && radio.checked) correcta = opciones.length;
+                    opciones.push(opTxt);
+                }
+            });
+            if (opciones.length > 0) {
+                preguntas.push({ tipo, pregunta: texto, opciones, correcta });
+            }
+        }
+    });
+    input.value = preguntas.length > 0 ? JSON.stringify(preguntas) : '';
 }
 
 function abrirModalSubir(agencia, rama, sub) {
