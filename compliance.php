@@ -312,25 +312,27 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #060913;
-            --bg-panel: #0c1222;
-            --bg-card: #11182c;
-            --gold: #d4af37;
-            --gold-light: #f3d778;
-            --border-gold: rgba(212, 175, 55, 0.25);
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
+            --bg-page: #f4f7fb;
+            --bg-panel: #ffffff;
+            --bg-card: #ffffff;
+            --blue-primary: #1d4ed8;
+            --blue-accent: #2563eb;
+            --blue-soft: #eff6ff;
+            --border-blue: #bfdbfe;
+            --border-light: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
         }
         body {
-            background: var(--bg-dark);
+            background: var(--bg-page);
             color: var(--text-main);
             font-family: 'Plus Jakarta Sans', sans-serif;
             min-height: 100vh;
             margin: 0;
         }
         .topbar-gh {
-            background: rgba(12, 18, 34, 0.95);
-            border-bottom: 1px solid var(--border-gold);
+            background: linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 100%);
+            border-bottom: 1px solid #1e40af;
             padding: 12px 24px;
             display: flex;
             align-items: center;
@@ -338,13 +340,13 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             position: sticky;
             top: 0;
             z-index: 100;
-            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 14px rgba(30, 58, 138, 0.16);
         }
         .brand-title {
             font-weight: 800;
-            letter-spacing: 0.5px;
-            color: var(--gold-light);
-            font-size: 1.15rem;
+            letter-spacing: 0.4px;
+            color: #ffffff;
+            font-size: 1.12rem;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -361,15 +363,15 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         }
         .sidebar-tree {
             background: var(--bg-panel);
-            border-right: 1px solid rgba(255,255,255,0.08);
+            border-right: 1px solid var(--border-light);
             padding: 20px 16px;
             overflow-y: auto;
         }
         .tree-root-title {
             font-size: 0.85rem;
             font-weight: 800;
-            letter-spacing: 1.5px;
-            color: #ef4444;
+            letter-spacing: 1.4px;
+            color: var(--blue-primary);
             text-transform: uppercase;
             margin-bottom: 14px;
             display: flex;
@@ -378,37 +380,37 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         }
         .tree-agency-box {
             margin-bottom: 14px;
-            border: 1px solid rgba(255,255,255,0.07);
+            border: 1px solid var(--border-light);
             border-radius: 12px;
-            background: rgba(255,255,255,0.02);
+            background: #f8fafc;
             overflow: hidden;
         }
         .tree-agency-header {
             padding: 10px 12px;
-            background: rgba(59, 130, 246, 0.12);
-            border-bottom: 1px solid rgba(59, 130, 246, 0.2);
+            background: #eef2ff;
+            border-bottom: 1px solid #dbeafe;
             font-weight: 700;
             font-size: 0.82rem;
-            color: #93c5fd;
+            color: #1e40af;
             display: flex;
             align-items: center;
             justify-content: space-between;
             cursor: pointer;
         }
         .tree-agency-header.active-ag {
-            background: rgba(212, 175, 55, 0.18);
-            border-bottom-color: var(--border-gold);
-            color: var(--gold-light);
+            background: var(--blue-primary);
+            border-bottom-color: var(--blue-primary);
+            color: #ffffff;
         }
         .tree-branch-group {
             padding: 8px 10px 10px 16px;
-            border-left: 2px solid rgba(148, 163, 184, 0.2);
+            border-left: 2px solid #cbd5e1;
             margin: 8px 0 8px 14px;
         }
         .tree-branch-title {
             font-size: 0.78rem;
             font-weight: 800;
-            color: #60a5fa;
+            color: var(--blue-primary);
             margin-bottom: 6px;
             display: flex;
             align-items: center;
@@ -421,27 +423,28 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             padding: 6px 10px;
             margin: 3px 0 3px 10px;
             border-radius: 8px;
-            color: #cbd5e1;
+            color: #334155;
             text-decoration: none;
             font-size: 0.8rem;
             font-weight: 600;
             transition: all 0.15s;
         }
         .tree-leaf-link:hover {
-            background: rgba(255,255,255,0.06);
-            color: #fff;
+            background: #e2e8f0;
+            color: #0f172a;
         }
         .tree-leaf-link.active {
-            background: linear-gradient(90deg, rgba(212,175,55,0.22), rgba(212,175,55,0.06));
-            color: var(--gold-light);
-            border: 1px solid var(--border-gold);
+            background: var(--blue-soft);
+            color: var(--blue-primary);
+            border: 1px solid var(--border-blue);
         }
         .main-content {
             padding: 26px 30px;
         }
         .hero-box {
-            background: linear-gradient(135deg, rgba(17,24,44,0.95), rgba(12,18,34,0.98));
-            border: 1px solid var(--border-gold);
+            background: #ffffff;
+            border: 1px solid var(--border-blue);
+            border-left: 5px solid var(--blue-primary);
             border-radius: 16px;
             padding: 20px 24px;
             margin-bottom: 24px;
@@ -450,31 +453,34 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
         }
         .item-card {
-            background: var(--bg-card);
-            border: 1px solid rgba(255,255,255,0.08);
+            background: #ffffff;
+            border: 1px solid var(--border-light);
             border-radius: 14px;
             padding: 18px;
             height: 100%;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            transition: transform 0.18s, border-color 0.18s;
+            transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
         }
         .item-card:hover {
             transform: translateY(-2px);
-            border-color: var(--border-gold);
+            border-color: var(--blue-accent);
+            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.1);
         }
-        .btn-gold {
-            background: linear-gradient(135deg, #d4af37, #b58d1e);
-            color: #060913;
+        .btn-blue {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
             font-weight: 700;
             border: none;
         }
-        .btn-gold:hover {
-            background: linear-gradient(135deg, #f3d778, #d4af37);
-            color: #060913;
+        .btn-blue:hover {
+            background: linear-gradient(135deg, #1d4ed8, #1e40af);
+            color: #ffffff;
         }
         .badge-tipo {
             font-size: 0.7rem;
@@ -484,20 +490,20 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             text-transform: uppercase;
         }
         .modal-content {
-            background: #0f172a;
-            color: #f8fafc;
-            border: 1px solid var(--border-gold);
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid var(--border-blue);
         }
         .form-control, .form-select {
-            background: #1e293b;
-            border-color: rgba(255,255,255,0.12);
-            color: #f8fafc;
+            background: #f8fafc;
+            border-color: #cbd5e1;
+            color: #0f172a;
         }
         .form-control:focus, .form-select:focus {
-            background: #1e293b;
-            color: #fff;
-            border-color: var(--gold);
-            box-shadow: 0 0 0 0.2rem rgba(212,175,55,0.2);
+            background: #ffffff;
+            color: #0f172a;
+            border-color: var(--blue-accent);
+            box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.18);
         }
         /* GALERÍA EN MOVIMIENTO DE EXPEDIENTES POR AGENCIA */
         .gallery-viewport {
@@ -524,8 +530,8 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         .expediente-card {
             width: 330px;
             flex-shrink: 0;
-            background: linear-gradient(160deg, #111a30 0%, #0a1020 100%);
-            border: 1px solid rgba(212, 175, 55, 0.28);
+            background: #ffffff;
+            border: 1px solid var(--border-blue);
             border-radius: 18px;
             overflow: hidden;
             transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
@@ -533,16 +539,17 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
         }
         .expediente-card:hover {
             transform: translateY(-6px) scale(1.015);
-            border-color: var(--gold-light);
-            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55), 0 0 24px rgba(212, 175, 55, 0.18);
+            border-color: var(--blue-primary);
+            box-shadow: 0 18px 34px rgba(37, 99, 235, 0.16);
         }
         .expediente-cover {
             height: 140px;
             position: relative;
-            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
             overflow: hidden;
             display: flex;
             align-items: center;
@@ -552,7 +559,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             width: 100%;
             height: 100%;
             object-fit: cover;
-            opacity: 0.48;
+            opacity: 0.55;
             transition: transform 0.4s ease;
         }
         .expediente-card:hover .expediente-cover img.bg-foto {
@@ -561,7 +568,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         .expediente-cover-overlay {
             position: absolute;
             inset: 0;
-            background: linear-gradient(to top, rgba(10,16,32,0.95) 0%, rgba(10,16,32,0.25) 100%);
+            background: linear-gradient(to top, rgba(15, 23, 42, 0.78) 0%, rgba(30, 58, 138, 0.18) 100%);
             display: flex;
             align-items: flex-end;
             justify-content: space-between;
@@ -571,12 +578,12 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             width: 48px;
             height: 48px;
             border-radius: 12px;
-            background: rgba(255,255,255,0.95);
+            background: #ffffff;
             padding: 5px;
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
         }
         .expediente-logo-pill img {
             max-width: 100%;
@@ -584,8 +591,8 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             object-fit: contain;
         }
         .expediente-tree-mini {
-            background: rgba(255,255,255,0.03);
-            border: 1px solid rgba(255,255,255,0.07);
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
             border-radius: 10px;
             padding: 10px 12px;
             font-size: 0.76rem;
@@ -596,29 +603,29 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 
 <header class="topbar-gh">
     <div class="brand-title">
-        <i class="bi bi-shield-check fs-4 text-warning"></i>
+        <i class="bi bi-shield-check fs-4 text-white"></i>
         <span>COMPLIANCE CENTRAL · GRUPO HUERTA</span>
-        <span class="badge bg-warning text-dark ms-2" style="font-size:0.7rem;">portal.grupohuerta.mx</span>
+        <span class="badge bg-white text-primary ms-2" style="font-size:0.7rem;">portal.grupohuerta.mx</span>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <a href="?agencia=_galeria" class="btn btn-sm <?php echo $agenciaActiva === '_galeria' ? 'btn-gold' : 'btn-outline-warning'; ?> rounded-pill px-3">
+        <a href="?agencia=_galeria" class="btn btn-sm <?php echo $agenciaActiva === '_galeria' ? 'btn-light text-primary fw-bold' : 'btn-outline-light'; ?> rounded-pill px-3">
             <i class="bi bi-images me-1"></i> Galería Agencias
         </a>
         <?php if ($puedeCrear): ?>
-            <button type="button" class="btn btn-sm btn-gold rounded-pill px-3" onclick="abrirModalSubir()">
+            <button type="button" class="btn btn-sm btn-light text-primary fw-bold rounded-pill px-3" onclick="abrirModalSubir()">
                 <i class="bi bi-cloud-upload me-1"></i> Subir Contenido
             </button>
         <?php endif; ?>
-        <a href="?agencia=_avance" class="btn btn-sm btn-outline-info rounded-pill px-3">
+        <a href="?agencia=_avance" class="btn btn-sm btn-outline-light rounded-pill px-3">
             <i class="bi bi-mortarboard me-1"></i> Avance Cursos
         </a>
-        <a href="?agencia=_conexion" class="btn btn-sm btn-outline-warning rounded-pill px-3">
+        <a href="?agencia=_conexion" class="btn btn-sm btn-outline-light rounded-pill px-3">
             <i class="bi bi-diagram-3 me-1"></i> Agencias Conectadas (<?php echo count($agenciasConectadas); ?>)
         </a>
         <a href="agencias.php" class="btn btn-sm btn-outline-light rounded-pill px-3">
             <i class="bi bi-building-gear me-1"></i> Módulo Agencias
         </a>
-        <a href="menu.php" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+        <a href="menu.php" class="btn btn-sm btn-outline-light rounded-pill px-3">
             <i class="bi bi-arrow-left me-1"></i> Menú
         </a>
     </div>
@@ -642,16 +649,16 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 
     <div class="hero-box">
         <div>
-            <div class="text-uppercase small text-warning fw-bold mb-1">
+            <div class="text-uppercase small text-primary fw-bold mb-1">
                 <i class="bi bi-folder2-open me-1"></i> COMPLIANCE · EXPEDIENTES DIGITALES
             </div>
-            <h2 class="fw-bold mb-1 text-white">Selecciona una Agencia para abrir su Expediente</h2>
+            <h2 class="fw-bold mb-1 text-dark">Selecciona una Agencia para abrir su Expediente</h2>
             <p class="small text-secondary mb-0">
                 Cada agencia cuenta con su expediente independiente organizado en <strong>PLD (Documentos y Cursos)</strong> y <strong>ANTICORRUPCIÓN (Documentos y Cursos)</strong>.
             </p>
         </div>
         <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3" id="btnToggleGaleria" onclick="togglePausaGaleria()">
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnToggleGaleria" onclick="togglePausaGaleria()">
                 <i class="bi bi-pause-fill me-1"></i> Pausar Galería
             </button>
             <input type="text" id="filtroAgenciaGaleria" class="form-control form-control-sm rounded-pill px-3" style="width:220px;" placeholder="Buscar agencia..." oninput="filtrarGridAgencias(this.value)">
@@ -681,45 +688,45 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                 ?>
                 <div class="expediente-card" onclick="window.location.href='?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS'">
                     <div>
-                        <div class="expediente-cover" style="border-bottom: 2px solid <?php echo htmlspecialchars($colorAg); ?>;">
+                        <div class="expediente-cover" style="border-bottom: 3px solid <?php echo htmlspecialchars($colorAg); ?>;">
                             <?php if ($foto): ?>
                                 <img src="<?php echo htmlspecialchars($foto); ?>" alt="<?php echo htmlspecialchars($agData['nombre']); ?>" class="bg-foto" onerror="this.style.display='none'">
                             <?php else: ?>
-                                <i class="bi bi-building-fill-check display-3 text-secondary opacity-25"></i>
+                                <i class="bi bi-building-fill-check display-3 text-white opacity-25"></i>
                             <?php endif; ?>
                             <div class="expediente-cover-overlay">
                                 <div class="expediente-logo-pill">
                                     <?php if ($logo): ?>
-                                        <img src="<?php echo htmlspecialchars($logo); ?>" alt="Logo" onerror="this.outerHTML='<i class=\'bi bi-building text-dark fs-4\'></i>'">
+                                        <img src="<?php echo htmlspecialchars($logo); ?>" alt="Logo" onerror="this.outerHTML='<i class=\'bi bi-building text-primary fs-4\'></i>'">
                                     <?php else: ?>
-                                        <i class="bi bi-building text-dark fs-4"></i>
+                                        <i class="bi bi-building text-primary fs-4"></i>
                                     <?php endif; ?>
                                 </div>
-                                <span class="badge bg-dark bg-opacity-75 text-info border border-info border-opacity-50" style="font-size:0.68rem;">
+                                <span class="badge bg-white text-primary fw-semibold shadow-sm" style="font-size:0.68rem;">
                                     <i class="bi bi-globe me-1"></i><?php echo htmlspecialchars($agData['subdominio'] ?: $agData['cpanel'] ?: 'Conectada'); ?>
                                 </span>
                             </div>
                         </div>
 
                         <div class="p-3">
-                            <div class="text-warning fw-bold small mb-1"><i class="bi bi-folder-fill me-1"></i> EXPEDIENTE</div>
-                            <h5 class="fw-bold text-white mb-2 text-truncate"><?php echo htmlspecialchars(mb_strtoupper($agData['nombre'])); ?></h5>
+                            <div class="text-primary fw-bold small mb-1"><i class="bi bi-folder-fill me-1"></i> EXPEDIENTE</div>
+                            <h5 class="fw-bold text-dark mb-2 text-truncate"><?php echo htmlspecialchars(mb_strtoupper($agData['nombre'])); ?></h5>
 
                             <div class="expediente-tree-mini mb-3">
-                                <div class="d-flex justify-content-between text-info fw-bold mb-1">
+                                <div class="d-flex justify-content-between text-primary fw-bold mb-1">
                                     <span><i class="bi bi-arrow-return-right me-1"></i>PLD</span>
-                                    <span><?php echo $cPldDoc; ?> docs · <?php echo $cPldCur; ?> cursos</span>
+                                    <span class="text-dark"><?php echo $cPldDoc; ?> docs · <?php echo $cPldCur; ?> cursos</span>
                                 </div>
-                                <div class="d-flex justify-content-between text-info fw-bold">
+                                <div class="d-flex justify-content-between text-primary fw-bold">
                                     <span><i class="bi bi-arrow-return-right me-1"></i>ANTICORRUPCIÓN</span>
-                                    <span><?php echo $cAntDoc; ?> docs · <?php echo $cAntCur; ?> cursos</span>
+                                    <span class="text-dark"><?php echo $cAntDoc; ?> docs · <?php echo $cAntCur; ?> cursos</span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     <div class="px-3 pb-3">
-                        <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS" class="btn btn-gold btn-sm w-100 rounded-pill">
+                        <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS" class="btn btn-blue btn-sm w-100 rounded-pill">
                             Abrir Expediente <i class="bi bi-arrow-right ms-1"></i>
                         </a>
                     </div>
@@ -730,7 +737,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 
         <!-- DIRECTORIO RÁPIDO (FILTRABLE) -->
         <div class="d-flex align-items-center justify-content-between mb-3">
-            <h5 class="fw-bold text-light m-0"><i class="bi bi-grid-3x3-gap me-2 text-warning"></i>Todas las Agencias Conectadas</h5>
+            <h5 class="fw-bold text-dark m-0"><i class="bi bi-grid-3x3-gap me-2 text-primary"></i>Todas las Agencias Conectadas</h5>
             <span class="small text-secondary"><?php echo count($agenciasConectadas); ?> expediente(s) disponible(s)</span>
         </div>
         <div class="row g-3" id="gridAgenciasExpedientes">
@@ -744,18 +751,18 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                 <div class="item-card" style="cursor:pointer;" onclick="window.location.href='?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS'">
                     <div>
                         <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="badge bg-warning bg-opacity-25 text-warning border border-warning">
+                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">
                                 <i class="bi bi-folder-fill me-1"></i> EXPEDIENTE
                             </span>
-                            <span class="small text-info text-truncate ms-2" style="max-width:140px;"><?php echo htmlspecialchars($agData['subdominio'] ?? ''); ?></span>
+                            <span class="small text-primary text-truncate ms-2" style="max-width:140px;"><?php echo htmlspecialchars($agData['subdominio'] ?? ''); ?></span>
                         </div>
-                        <h6 class="fw-bold text-white mb-2"><?php echo htmlspecialchars(mb_strtoupper($agData['nombre'])); ?></h6>
+                        <h6 class="fw-bold text-dark mb-2"><?php echo htmlspecialchars(mb_strtoupper($agData['nombre'])); ?></h6>
                         <div class="small text-secondary mb-3">
                             <div><strong>PLD:</strong> <?php echo $cPldDoc; ?> docs · <?php echo $cPldCur; ?> cursos</div>
                             <div><strong>Anticorrupción:</strong> <?php echo $cAntDoc; ?> docs · <?php echo $cAntCur; ?> cursos</div>
                         </div>
                     </div>
-                    <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS" class="btn btn-sm btn-outline-warning rounded-pill w-100">
+                    <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS" class="btn btn-sm btn-outline-primary rounded-pill w-100">
                         Entrar al Expediente <i class="bi bi-arrow-right ms-1"></i>
                     </a>
                 </div>
@@ -773,7 +780,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             <div class="tree-root-title m-0">
                 <i class="bi bi-diagram-3-fill"></i> COMPLIANCE
             </div>
-            <a href="?agencia=_galeria" class="btn btn-xs btn-outline-warning rounded-pill px-2 py-1" style="font-size:0.72rem;">
+            <a href="?agencia=_galeria" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-1" style="font-size:0.72rem;">
                 <i class="bi bi-arrow-left me-1"></i> Galería
             </a>
         </div>
@@ -863,29 +870,29 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             <!-- VISTA DE CONEXIÓN DE AGENCIAS -->
             <div class="hero-box">
                 <div>
-                    <h4 class="fw-bold text-warning mb-1"><i class="bi bi-diagram-3 me-2"></i>Agencias Conectadas a Compliance</h4>
+                    <h4 class="fw-bold text-primary mb-1"><i class="bi bi-diagram-3 me-2"></i>Agencias Conectadas a Compliance</h4>
                     <p class="text-secondary mb-0 small">Cada dominio listado abajo recibe únicamente sus propios documentos y cursos desde este portal central.</p>
                 </div>
-                <a href="agencias.php" class="btn btn-gold btn-sm rounded-pill px-3">
+                <a href="agencias.php" class="btn btn-blue btn-sm rounded-pill px-3">
                     <i class="bi bi-plus-circle me-1"></i> Conectar Nueva Agencia
                 </a>
             </div>
 
-            <div class="card bg-dark border-secondary mb-4">
+            <div class="card bg-white border border-primary border-opacity-25 shadow-sm mb-4">
                 <div class="card-body">
-                    <h6 class="text-info fw-bold mb-2"><i class="bi bi-info-circle me-1"></i> ¿Cómo conectar una nueva agencia?</h6>
-                    <ol class="small text-light mb-0">
-                        <li>Ve al módulo <a href="agencias.php" class="text-warning">Agencias</a> y registra la sucursal con su <strong>Nombre</strong>, <strong>Subdominio</strong> (ej. <code>portal.vwtlalnepantla.com</code>) y <strong>Token</strong>.</li>
+                    <h6 class="text-primary fw-bold mb-2"><i class="bi bi-info-circle me-1"></i> ¿Cómo conectar una nueva agencia?</h6>
+                    <ol class="small text-dark mb-0">
+                        <li>Ve al módulo <a href="agencias.php" class="text-primary fw-semibold">Agencias</a> y registra la sucursal con su <strong>Nombre</strong>, <strong>Subdominio</strong> (ej. <code>portal.vwtlalnepantla.com</code>) y <strong>Token</strong>.</li>
                         <li>En cuanto la guardes, aparecerá automáticamente en el árbol de Compliance de la izquierda con sus ramas <strong>PLD</strong> y <strong>ANTICORRUPCIÓN</strong>.</li>
                         <li>En el servidor de la agencia (rama <code>main</code>), el portal detecta su dominio (<code>HTTP_HOST</code>) y consulta <code>https://portal.grupohuerta.mx/api_compliance.php</code> enviando su dominio para recibir exclusivamente su información.</li>
                     </ol>
                 </div>
             </div>
 
-            <div class="table-responsive">
-                <table class="table table-dark table-hover align-middle border-secondary">
-                    <thead>
-                        <tr class="text-warning">
+            <div class="table-responsive bg-white rounded-3 border shadow-sm">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="text-primary">
                             <th>Clave</th>
                             <th>Agencia</th>
                             <th>Dominio / Subdominio Conectado</th>
@@ -898,9 +905,9 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         <?php foreach ($agenciasConectadas as $agK => $agV): ?>
                         <tr>
                             <td><code><?php echo htmlspecialchars($agK); ?></code></td>
-                            <td class="fw-bold"><?php echo htmlspecialchars($agV['nombre']); ?></td>
+                            <td class="fw-bold text-dark"><?php echo htmlspecialchars($agV['nombre']); ?></td>
                             <td>
-                                <span class="badge bg-success bg-opacity-25 text-success border border-success">
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
                                     <i class="bi bi-globe me-1"></i><?php echo htmlspecialchars($agV['subdominio'] ?: $agV['cpanel'] ?: 'Sin dominio'); ?>
                                 </span>
                             </td>
@@ -913,8 +920,8 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                                 <?php echo $conteosArbol[$agK]['ANTICORRUPCION']['CURSOS'] ?? 0; ?> cursos
                             </td>
                             <td>
-                                <a href="?agencia=<?php echo urlencode($agK); ?>&rama=PLD&sub=DOCUMENTOS" class="btn btn-sm btn-outline-warning">
-                                    Abrir Árbol
+                                <a href="?agencia=<?php echo urlencode($agK); ?>&rama=PLD&sub=DOCUMENTOS" class="btn btn-sm btn-outline-primary rounded-pill">
+                                    Abrir Expediente
                                 </a>
                             </td>
                         </tr>
@@ -927,14 +934,14 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             <!-- VISTA DE AVANCE DE CURSOS -->
             <div class="hero-box">
                 <div>
-                    <h4 class="fw-bold text-info mb-1"><i class="bi bi-mortarboard-fill me-2"></i>Avance de Cursos por Agencia</h4>
+                    <h4 class="fw-bold text-primary mb-1"><i class="bi bi-mortarboard-fill me-2"></i>Avance de Cursos por Agencia</h4>
                     <p class="text-secondary mb-0 small">Registro en tiempo real de colaboradores que han completado cursos en sus portales de agencia.</p>
                 </div>
             </div>
-            <div class="table-responsive">
-                <table class="table table-dark table-striped align-middle border-secondary">
-                    <thead>
-                        <tr class="text-warning">
+            <div class="table-responsive bg-white rounded-3 border shadow-sm">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="text-primary">
                             <th>Fecha</th>
                             <th>Agencia</th>
                             <th>Colaborador</th>
@@ -950,7 +957,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                             <?php foreach ($progresoCursos as $pr): ?>
                             <tr>
                                 <td class="small"><?php echo htmlspecialchars($pr['fecha_completado']); ?></td>
-                                <td class="fw-bold text-info"><?php echo htmlspecialchars($pr['agencia_nombre']); ?></td>
+                                <td class="fw-bold text-primary"><?php echo htmlspecialchars($pr['agencia_nombre']); ?></td>
                                 <td><?php echo htmlspecialchars($pr['usuario_nombre']); ?> <span class="text-secondary small">(<?php echo htmlspecialchars($pr['usuario_login']); ?>)</span></td>
                                 <td><?php echo htmlspecialchars($pr['curso_titulo']); ?></td>
                                 <td><span class="badge bg-success"><?php echo intval($pr['calificacion']); ?>%</span></td>
@@ -966,7 +973,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             <!-- VISTA DE CONTENIDO DEL NODO SELECCIONADO -->
             <div class="hero-box">
                 <div>
-                    <div class="text-uppercase small text-warning fw-bold mb-1">
+                    <div class="text-uppercase small text-primary fw-bold mb-1">
                         COMPLIANCE <i class="bi bi-chevron-right mx-1"></i>
                         AGENCIA: <?php echo htmlspecialchars($agenciaActualInfo['nombre'] ?? $agenciaActiva); ?>
                         <i class="bi bi-chevron-right mx-1"></i>
@@ -974,31 +981,31 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         <i class="bi bi-chevron-right mx-1"></i>
                         <?php echo $subActiva; ?>
                     </div>
-                    <h3 class="fw-bold mb-1">
+                    <h3 class="fw-bold text-dark mb-1">
                         <?php echo $subActiva === 'CURSOS' ? 'Cursos de Capacitación' : 'Documentos, Formatos y Políticas'; ?>
                         (<?php echo $ramaActiva === 'ANTICORRUPCION' ? 'Anticorrupción' : 'PLD'; ?>)
                     </h3>
                     <div class="small text-secondary">
-                        Dominio conectado: <code class="text-info"><?php echo htmlspecialchars($agenciaActualInfo['subdominio'] ?? 'No configurado'); ?></code>
+                        Dominio conectado: <code class="text-primary"><?php echo htmlspecialchars($agenciaActualInfo['subdominio'] ?? 'No configurado'); ?></code>
                         · Solo visible para esta agencia (lectura y cursos).
                     </div>
                 </div>
                 <?php if ($puedeCrear): ?>
-                <button type="button" class="btn btn-gold rounded-pill px-4" onclick="abrirModalSubir('<?php echo htmlspecialchars($agenciaActiva); ?>', '<?php echo $ramaActiva; ?>', '<?php echo $subActiva; ?>')">
+                <button type="button" class="btn btn-blue rounded-pill px-4" onclick="abrirModalSubir('<?php echo htmlspecialchars($agenciaActiva); ?>', '<?php echo $ramaActiva; ?>', '<?php echo $subActiva; ?>')">
                     <i class="bi bi-plus-lg me-1"></i> Subir a <?php echo htmlspecialchars($agenciaActualInfo['nombre'] ?? ''); ?>
                 </button>
                 <?php endif; ?>
             </div>
 
             <?php if (empty($itemsVista)): ?>
-                <div class="text-center py-5 border border-secondary border-dashed rounded-4" style="background: rgba(255,255,255,0.02);">
-                    <i class="bi bi-folder2-open display-4 text-secondary"></i>
-                    <h5 class="mt-3 text-light">No hay <?php echo strtolower($subActiva); ?> en esta sección</h5>
+                <div class="text-center py-5 bg-white border border-primary border-opacity-25 rounded-4 shadow-sm">
+                    <i class="bi bi-folder2-open display-4 text-primary opacity-50"></i>
+                    <h5 class="mt-3 text-dark fw-bold">No hay <?php echo strtolower($subActiva); ?> en esta sección</h5>
                     <p class="text-secondary small mb-3">
                         Sube formatos, políticas, documentos o cursos para <strong><?php echo htmlspecialchars($agenciaActualInfo['nombre'] ?? ''); ?></strong>.
                     </p>
                     <?php if ($puedeCrear): ?>
-                    <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-4" onclick="abrirModalSubir('<?php echo htmlspecialchars($agenciaActiva); ?>', '<?php echo $ramaActiva; ?>', '<?php echo $subActiva; ?>')">
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-4" onclick="abrirModalSubir('<?php echo htmlspecialchars($agenciaActiva); ?>', '<?php echo $ramaActiva; ?>', '<?php echo $subActiva; ?>')">
                         <i class="bi bi-cloud-upload me-1"></i> Subir primer elemento
                     </button>
                     <?php endif; ?>
@@ -1012,12 +1019,12 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                         <div class="item-card">
                             <div>
                                 <div class="d-flex justify-content-between align-items-start mb-2">
-                                    <span class="badge-tipo bg-warning bg-opacity-25 text-warning border border-warning">
+                                    <span class="badge-tipo bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">
                                         <?php echo htmlspecialchars(strtoupper($item['tipo'])); ?>
                                     </span>
                                     <span class="small text-secondary fw-bold"><?php echo htmlspecialchars($item['codigo'] ?? ''); ?></span>
                                 </div>
-                                <h5 class="fw-bold text-white mb-2"><?php echo htmlspecialchars($item['titulo']); ?></h5>
+                                <h5 class="fw-bold text-dark mb-2"><?php echo htmlspecialchars($item['titulo']); ?></h5>
                                 <p class="small text-secondary mb-3"><?php echo htmlspecialchars($item['descripcion'] ?? ''); ?></p>
                                 <div class="d-flex flex-wrap gap-2 small text-secondary mb-3">
                                     <span><i class="bi bi-tag me-1"></i>v<?php echo htmlspecialchars($item['version'] ?? '1.0'); ?></span>
@@ -1025,21 +1032,21 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                                         <span><i class="bi bi-hdd me-1"></i><?php echo htmlspecialchars($item['archivo_tamano']); ?></span>
                                     <?php endif; ?>
                                     <?php if ($subActiva === 'CURSOS' && intval($item['duracion_minutos'] ?? 0) > 0): ?>
-                                        <span class="text-info"><i class="bi bi-clock me-1"></i><?php echo intval($item['duracion_minutos']); ?> min</span>
+                                        <span class="text-primary fw-semibold"><i class="bi bi-clock me-1"></i><?php echo intval($item['duracion_minutos']); ?> min</span>
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <div class="d-flex gap-2 pt-2 border-top border-secondary border-opacity-25">
+                            <div class="d-flex gap-2 pt-2 border-top border-light-subtle">
                                 <?php if (!empty($item['archivo_url'])): ?>
-                                    <a href="<?php echo $streamUrl; ?>" target="_blank" class="btn btn-sm btn-outline-warning flex-grow-1">
+                                    <a href="<?php echo $streamUrl; ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-grow-1">
                                         <i class="bi bi-eye me-1"></i> Ver
                                     </a>
-                                    <a href="<?php echo $streamUrl; ?>" download class="btn btn-sm btn-warning text-dark fw-bold">
+                                    <a href="<?php echo $streamUrl; ?>" download class="btn btn-sm btn-blue">
                                         <i class="bi bi-download"></i>
                                     </a>
                                 <?php endif; ?>
                                 <?php if (!empty($item['curso_url'])): ?>
-                                    <a href="<?php echo htmlspecialchars($item['curso_url']); ?>" target="_blank" class="btn btn-sm btn-outline-info flex-grow-1">
+                                    <a href="<?php echo htmlspecialchars($item['curso_url']); ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-grow-1">
                                         <i class="bi bi-play-circle me-1"></i> Enlace Curso
                                     </a>
                                 <?php endif; ?>
@@ -1071,20 +1078,20 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 <div class="modal fade" id="modalSubirCompliance" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <form method="POST" enctype="multipart/form-data" class="modal-content">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title text-warning fw-bold"><i class="bi bi-cloud-upload me-2"></i>Publicar en Compliance Central</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <div class="modal-header border-light-subtle bg-primary bg-opacity-10">
+                <h5 class="modal-title text-primary fw-bold"><i class="bi bi-cloud-upload me-2"></i>Publicar en Compliance Central</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <input type="hidden" name="accion" value="subir_item">
                 <div class="row g-3">
                     <div class="col-md-12">
-                        <label class="form-label fw-bold text-warning">Agencia(s) Destino (solo lo verán las seleccionadas)</label>
-                        <div class="d-flex flex-wrap gap-2 p-2 rounded border border-secondary" style="background:#0b1120; max-height:130px; overflow-y:auto;">
+                        <label class="form-label fw-bold text-primary">Agencia(s) Destino (solo lo verán las seleccionadas)</label>
+                        <div class="d-flex flex-wrap gap-2 p-2 rounded border border-light-subtle bg-light" style="max-height:130px; overflow-y:auto;">
                             <?php foreach ($agenciasConectadas as $agK => $agV): ?>
-                                <label class="form-check form-check-inline m-0 px-2 py-1 rounded bg-dark border border-secondary small">
+                                <label class="form-check form-check-inline m-0 px-2 py-1 rounded bg-white border border-light-subtle small">
                                     <input class="form-check-input chk-agencia-dest" type="checkbox" name="agencias_destino[]" value="<?php echo htmlspecialchars($agK); ?>">
-                                    <span class="form-check-label"><?php echo htmlspecialchars($agV['nombre']); ?></span>
+                                    <span class="form-check-label text-dark"><?php echo htmlspecialchars($agV['nombre']); ?></span>
                                 </label>
                             <?php endforeach; ?>
                         </div>
@@ -1141,8 +1148,8 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 
                     <!-- Campos específicos para CURSOS -->
                     <div class="col-12 d-none" id="bloqueCursoCampos">
-                        <div class="p-3 rounded border border-info bg-info bg-opacity-10">
-                            <h6 class="text-info fw-bold mb-2"><i class="bi bi-mortarboard me-1"></i> Configuración del Curso</h6>
+                        <div class="p-3 rounded border border-primary border-opacity-25 bg-primary bg-opacity-10">
+                            <h6 class="text-primary fw-bold mb-2"><i class="bi bi-mortarboard me-1"></i> Configuración del Curso</h6>
                             <div class="row g-2">
                                 <div class="col-md-8">
                                     <label class="form-label small">Enlace externo del curso / video (opcional)</label>
@@ -1161,9 +1168,9 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                     </div>
                 </div>
             </div>
-            <div class="modal-footer border-secondary">
+            <div class="modal-footer border-light-subtle">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-gold px-4">Publicar en Agencia(s)</button>
+                <button type="submit" class="btn btn-blue px-4">Publicar en Agencia(s)</button>
             </div>
         </form>
     </div>
