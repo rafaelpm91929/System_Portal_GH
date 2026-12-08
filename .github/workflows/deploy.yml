@@ -7,8 +7,18 @@ on:
 
 jobs:
   web-deploy:
-    name: 🚀 Desplegar en cPanel via FTP
+    name: 🚀 Desplegar en ${{ matrix.cpanel }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cpanel:
+          - "Suzuki Motos Montevideo"
+          - "Seat la Villa"
+          - "Divol Norte"
+
+    environment: ${{ matrix.cpanel }}
+
     steps:
       - name: 🚚 Obtener codigo del repositorio
         uses: actions/checkout@v4
