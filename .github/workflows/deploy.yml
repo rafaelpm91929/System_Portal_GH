@@ -13,6 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         cpanel:
+          - "Suzuki Motos Coacalco"
+          - "Pirineos Coapa"
+          - "Omoda Esmeralda"
+          - "Divol Lindavista"
           - "Divol La Villa"
           - "Divol Santa Clara"
           - "Divol Perinorte"
