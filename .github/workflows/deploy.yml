@@ -13,6 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         cpanel:
+          - "Divol La Villa"
+          - "Divol Santa Clara"
+          - "Divol Perinorte"
+          - "Divol Trucks"
+          - "Automotriz Lerma"
           - "Suzuki Motos Montevideo"
           - "Seat la Villa"
           - "Divol Norte"
