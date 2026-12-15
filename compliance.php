@@ -700,9 +700,6 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         <a href="?agencia=_conexion" class="btn btn-sm btn-outline-light rounded-pill px-3">
             <i class="bi bi-diagram-3 me-1"></i> Agencias Conectadas (<?php echo count($agenciasConectadas); ?>)
         </a>
-        <a href="agencias.php" class="btn btn-sm btn-outline-light rounded-pill px-3">
-            <i class="bi bi-building-gear me-1"></i> Módulo Agencias
-        </a>
         <a href="menu.php" class="btn btn-sm btn-outline-light rounded-pill px-3">
             <i class="bi bi-arrow-left me-1"></i> Menú
         </a>
@@ -1202,17 +1199,6 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                 <a href="agencias.php" class="btn btn-blue btn-sm rounded-pill px-3">
                     <i class="bi bi-plus-circle me-1"></i> Conectar Nueva Agencia
                 </a>
-            </div>
-
-            <div class="card bg-white border border-primary border-opacity-25 shadow-sm mb-4">
-                <div class="card-body">
-                    <h6 class="text-primary fw-bold mb-2"><i class="bi bi-info-circle me-1"></i> ¿Cómo conectar una nueva agencia?</h6>
-                    <ol class="small text-dark mb-0">
-                        <li>Ve al módulo <a href="agencias.php" class="text-primary fw-semibold">Agencias</a> y registra la sucursal con su <strong>Nombre</strong>, <strong>Subdominio</strong> (ej. <code>portal.vwtlalnepantla.com</code>) y <strong>Token</strong>.</li>
-                        <li>En cuanto la guardes, aparecerá automáticamente en el árbol de Compliance de la izquierda con sus ramas <strong>PLD</strong> y <strong>ANTICORRUPCIÓN</strong>.</li>
-                        <li>En el servidor de la agencia (rama <code>main</code>), el portal detecta su dominio (<code>HTTP_HOST</code>) y consulta <code>https://portal.grupohuerta.mx/api_compliance.php</code> enviando su dominio para recibir exclusivamente su información.</li>
-                    </ol>
-                </div>
             </div>
 
             <div class="table-responsive bg-white rounded-3 border shadow-sm">
