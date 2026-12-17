@@ -47,10 +47,19 @@ if ($agenciaClave === '' && $agenciaNombre !== '') {
     $agenciaClave = preg_replace('/[^a-z0-9]/', '', strtolower($agenciaNombre));
 }
 
-$ramaActiva = strtoupper(trim($_GET['rama'] ?? 'PLD'));
-if (!in_array($ramaActiva, ['PLD', 'ANTICORRUPCION'])) $ramaActiva = 'PLD';
-$subActiva = strtoupper(trim($_GET['sub'] ?? 'DOCUMENTOS'));
-if (!in_array($subActiva, ['DOCUMENTOS', 'CURSOS'])) $subActiva = 'DOCUMENTOS';
+$ramaParam = strtoupper(trim($_GET['rama'] ?? ''));
+$subParam  = strtoupper(trim($_GET['sub'] ?? ''));
+
+if ($subParam !== '' && in_array($subParam, ['DOCUMENTOS', 'CURSOS'])) {
+    $vistaAgencia = '_contenido';
+} elseif ($ramaParam !== '' && in_array($ramaParam, ['PLD', 'ANTICORRUPCION'])) {
+    $vistaAgencia = '_rama';
+} else {
+    $vistaAgencia = '_inicio';
+}
+
+$ramaActiva = in_array($ramaParam, ['PLD', 'ANTICORRUPCION']) ? $ramaParam : 'PLD';
+$subActiva  = in_array($subParam, ['DOCUMENTOS', 'CURSOS']) ? $subParam : 'DOCUMENTOS';
 
 // =============================================================================
 // 2. CONSULTAR PORTAL CENTRAL GH (SOLO DATOS DE ESTA AGENCIA)
@@ -362,6 +371,9 @@ foreach (array_slice($todosAgItems, 0, 20) as $agIt) {
         <span class="badge bg-white text-primary ms-2" style="font-size:0.7rem;">Solo Consulta y Cursos</span>
     </div>
     <div class="d-flex align-items-center gap-2">
+        <a href="compliance.php" class="btn btn-sm <?php echo $vistaAgencia !== '_contenido' ? 'btn-light text-primary fw-bold' : 'btn-outline-light'; ?> rounded-pill px-3">
+            <i class="bi bi-grid-fill me-1"></i> Inicio
+        </a>
         <button type="button" class="btn btn-sm btn-light text-primary fw-bold rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalEnviarComentario">
             <i class="bi bi-chat-dots me-1"></i> Enviar Comentario
         </button>
@@ -444,24 +456,146 @@ foreach (array_slice($todosAgItems, 0, 20) as $agIt) {
             </div>
         <?php endif; ?>
 
-        <div class="hero-box">
-            <div class="text-uppercase small text-primary fw-bold mb-1">
-                COMPLIANCE <i class="bi bi-chevron-right mx-1"></i>
-                AGENCIA: <?php echo htmlspecialchars($agenciaNombre); ?>
-                <i class="bi bi-chevron-right mx-1"></i>
-                <?php echo $ramaActiva === 'ANTICORRUPCION' ? 'ANTICORRUPCIÓN' : 'PLD'; ?>
-                <i class="bi bi-chevron-right mx-1"></i>
-                <?php echo $subActiva; ?>
+        <?php if ($vistaAgencia === '_inicio'):
+            $totPldAg = count($arbol['PLD']['DOCUMENTOS'] ?? []) + count($arbol['PLD']['CURSOS'] ?? []);
+            $totAntAg = count($arbol['ANTICORRUPCION']['DOCUMENTOS'] ?? []) + count($arbol['ANTICORRUPCION']['CURSOS'] ?? []);
+        ?>
+            <!-- NIVEL 1 AGENCIA: BOTONES GRANDES PLD Y ANTICORRUPCIÓN -->
+            <div class="hero-box">
+                <div class="text-uppercase small text-primary fw-bold mb-1">
+                    COMPLIANCE <i class="bi bi-chevron-right mx-1"></i> AGENCIA: <?php echo htmlspecialchars($agenciaNombre); ?>
+                </div>
+                <h3 class="fw-bold text-dark mb-1">Selecciona un Área de Compliance</h3>
+                <p class="small text-secondary mb-0">Elige entre <strong>PLD</strong> o <strong>Anticorrupción</strong> para consultar los documentos y realizar los cursos asignados a tu agencia.</p>
             </div>
-            <h3 class="fw-bold text-dark mb-1">
-                <?php echo $subActiva === 'CURSOS' ? 'Cursos de Capacitación' : 'Documentos, Formatos y Políticas'; ?>
-                (<?php echo $ramaActiva === 'ANTICORRUPCION' ? 'Anticorrupción' : 'PLD'; ?>)
-            </h3>
-            <p class="small text-secondary mb-0">
-                <?php echo $subActiva === 'CURSOS'
-                    ? 'Visualiza el material de capacitación y completa la evaluación para registrar tu cumplimiento.'
-                    : 'Consulta y descarga los formatos, políticas y documentos oficiales asignados a tu agencia.'; ?>
-            </p>
+
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <a href="?rama=PLD" class="text-decoration-none d-block h-100">
+                        <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card" style="border-top: 6px solid #1d4ed8 !important;">
+                            <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary" style="width:92px; height:92px;">
+                                <i class="bi bi-bank2" style="font-size:2.8rem;"></i>
+                            </div>
+                            <h2 class="fw-bold text-dark mb-2">PLD</h2>
+                            <p class="text-secondary mb-3">Prevención de Lavado de Dinero · Cursos y Documentos de tu agencia</p>
+                            <div class="mb-3">
+                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill">
+                                    <?php echo $totPldAg; ?> elemento(s) disponible(s)
+                                </span>
+                            </div>
+                            <span class="btn btn-blue rounded-pill px-5 py-2 fw-bold">
+                                Entrar a PLD <i class="bi bi-arrow-right ms-1"></i>
+                            </span>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="col-md-6">
+                    <a href="?rama=ANTICORRUPCION" class="text-decoration-none d-block h-100">
+                        <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card" style="border-top: 6px solid #0284c7 !important;">
+                            <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-10 text-primary" style="width:92px; height:92px;">
+                                <i class="bi bi-shield-fill-check" style="font-size:2.8rem;"></i>
+                            </div>
+                            <h2 class="fw-bold text-dark mb-2">ANTICORRUPCIÓN</h2>
+                            <p class="text-secondary mb-3">Integridad y Anticorrupción · Cursos y Documentos de tu agencia</p>
+                            <div class="mb-3">
+                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill">
+                                    <?php echo $totAntAg; ?> elemento(s) disponible(s)
+                                </span>
+                            </div>
+                            <span class="btn btn-blue rounded-pill px-5 py-2 fw-bold">
+                                Entrar a Anticorrupción <i class="bi bi-arrow-right ms-1"></i>
+                            </span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+        <?php elseif ($vistaAgencia === '_rama'):
+            $ramaNomAg = ($ramaActiva === 'ANTICORRUPCION') ? 'ANTICORRUPCIÓN' : 'PLD';
+            $cntCurAg = count($arbol[$ramaActiva]['CURSOS'] ?? []);
+            $cntDocAg = count($arbol[$ramaActiva]['DOCUMENTOS'] ?? []);
+        ?>
+            <!-- NIVEL 2 AGENCIA: BOTONES GRANDES CURSOS Y DOCUMENTOS -->
+            <div class="hero-box d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="text-uppercase small text-primary fw-bold mb-1">
+                        COMPLIANCE <i class="bi bi-chevron-right mx-1"></i> AGENCIA: <?php echo htmlspecialchars($agenciaNombre); ?> <i class="bi bi-chevron-right mx-1"></i> <?php echo $ramaNomAg; ?>
+                    </div>
+                    <h3 class="fw-bold text-dark mb-1"><?php echo $ramaNomAg; ?> · Selecciona una Sección</h3>
+                    <p class="small text-secondary mb-0">Elige entre <strong>Cursos</strong> para capacitarte o <strong>Documentos</strong> para revisar normativas de tu agencia.</p>
+                </div>
+                <a href="compliance.php" class="btn btn-outline-primary rounded-pill px-4">
+                    <i class="bi bi-arrow-left me-1"></i> Volver
+                </a>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <a href="?rama=<?php echo urlencode($ramaActiva); ?>&sub=CURSOS" class="text-decoration-none d-block h-100">
+                        <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card" style="border-top: 6px solid #1d4ed8 !important;">
+                            <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary" style="width:92px; height:92px;">
+                                <i class="bi bi-mortarboard-fill" style="font-size:2.8rem;"></i>
+                            </div>
+                            <h2 class="fw-bold text-dark mb-2">CURSOS</h2>
+                            <p class="text-secondary mb-3">Capacitaciones asignadas a <?php echo htmlspecialchars($agenciaNombre); ?></p>
+                            <div class="mb-3">
+                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill">
+                                    <?php echo $cntCurAg; ?> curso(s) disponible(s)
+                                </span>
+                            </div>
+                            <span class="btn btn-blue rounded-pill px-5 py-2 fw-bold">
+                                Abrir Cursos <i class="bi bi-arrow-right ms-1"></i>
+                            </span>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="col-md-6">
+                    <a href="?rama=<?php echo urlencode($ramaActiva); ?>&sub=DOCUMENTOS" class="text-decoration-none d-block h-100">
+                        <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card" style="border-top: 6px solid #0284c7 !important;">
+                            <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-10 text-primary" style="width:92px; height:92px;">
+                                <i class="bi bi-file-earmark-text-fill" style="font-size:2.8rem;"></i>
+                            </div>
+                            <h2 class="fw-bold text-dark mb-2">DOCUMENTOS</h2>
+                            <p class="text-secondary mb-3">Formatos, políticas y avisos asignados a <?php echo htmlspecialchars($agenciaNombre); ?></p>
+                            <div class="mb-3">
+                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill">
+                                    <?php echo $cntDocAg; ?> documento(s) disponible(s)
+                                </span>
+                            </div>
+                            <span class="btn btn-blue rounded-pill px-5 py-2 fw-bold">
+                                Abrir Documentos <i class="bi bi-arrow-right ms-1"></i>
+                            </span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+        <?php else: ?>
+        <div class="hero-box d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="text-uppercase small text-primary fw-bold mb-1">
+                    COMPLIANCE <i class="bi bi-chevron-right mx-1"></i>
+                    AGENCIA: <?php echo htmlspecialchars($agenciaNombre); ?>
+                    <i class="bi bi-chevron-right mx-1"></i>
+                    <?php echo $ramaActiva === 'ANTICORRUPCION' ? 'ANTICORRUPCIÓN' : 'PLD'; ?>
+                    <i class="bi bi-chevron-right mx-1"></i>
+                    <?php echo $subActiva; ?>
+                </div>
+                <h3 class="fw-bold text-dark mb-1">
+                    <?php echo $subActiva === 'CURSOS' ? 'Cursos de Capacitación' : 'Documentos, Formatos y Políticas'; ?>
+                    (<?php echo $ramaActiva === 'ANTICORRUPCION' ? 'Anticorrupción' : 'PLD'; ?>)
+                </h3>
+                <p class="small text-secondary mb-0">
+                    <?php echo $subActiva === 'CURSOS'
+                        ? 'Visualiza el material de capacitación y completa la evaluación para registrar tu cumplimiento.'
+                        : 'Consulta los formatos, políticas y documentos oficiales asignados a tu agencia.'; ?>
+                </p>
+            </div>
+            <a href="?rama=<?php echo urlencode($ramaActiva); ?>" class="btn btn-outline-primary rounded-pill px-4">
+                <i class="bi bi-arrow-left me-1"></i> Volver
+            </a>
         </div>
 
         <?php if (empty($itemsVista)): ?>
@@ -520,6 +654,7 @@ foreach (array_slice($todosAgItems, 0, 20) as $agIt) {
                 </div>
                 <?php endforeach; ?>
             </div>
+        <?php endif; ?>
         <?php endif; ?>
     </main>
 </div>
