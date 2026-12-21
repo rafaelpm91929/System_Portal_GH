@@ -760,21 +760,21 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
     </div>
 
     <!-- DOS BOTONES GRANDES FLOTANTES: PLD | ANTICORRUPCIÓN -->
-    <div class="row g-4 mt-2 mb-4 justify-content-center" style="max-width: 1150px; margin: 0 auto;">
+    <div class="row g-4 mt-2 mb-4">
         <div class="col-md-6">
             <a href="?rama=PLD" class="text-decoration-none d-block h-100">
-                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card card-float" style="border-top: 6px solid #1d4ed8 !important;">
-                    <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary" style="width:92px; height:92px;">
-                        <i class="bi bi-bank2" style="font-size:2.8rem;"></i>
+                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card card-float d-flex flex-column justify-content-center align-items-center" style="border-top: 7px solid #1d4ed8 !important; min-height: 430px;">
+                    <div class="mx-auto mb-4 d-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary" style="width:120px; height:120px;">
+                        <i class="bi bi-bank2" style="font-size:3.6rem;"></i>
                     </div>
-                    <h2 class="fw-bold text-dark mb-2">PLD</h2>
-                    <p class="text-secondary mb-3">Prevención de Lavado de Dinero · Cursos y Documentos por Agencia</p>
-                    <div class="mb-3">
-                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill">
+                    <h1 class="fw-bold text-dark mb-2">PLD</h1>
+                    <p class="text-secondary fs-6 mb-4">Prevención de Lavado de Dinero · Cursos y Documentos por Agencia</p>
+                    <div class="mb-4">
+                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-4 py-2 rounded-pill fs-6">
                             <?php echo $totPld; ?> elemento(s) publicado(s)
                         </span>
                     </div>
-                    <span class="btn btn-blue rounded-pill px-5 py-2 fw-bold">
+                    <span class="btn btn-blue rounded-pill px-5 py-3 fw-bold fs-6 w-75">
                         Entrar a PLD <i class="bi bi-arrow-right ms-1"></i>
                     </span>
                 </div>
@@ -783,18 +783,18 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 
         <div class="col-md-6">
             <a href="?rama=ANTICORRUPCION" class="text-decoration-none d-block h-100">
-                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card card-float-delay" style="border-top: 6px solid #0284c7 !important;">
-                    <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-10 text-primary" style="width:92px; height:92px;">
-                        <i class="bi bi-shield-fill-check" style="font-size:2.8rem;"></i>
+                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card card-float-delay d-flex flex-column justify-content-center align-items-center" style="border-top: 7px solid #0284c7 !important; min-height: 430px;">
+                    <div class="mx-auto mb-4 d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-10 text-primary" style="width:120px; height:120px;">
+                        <i class="bi bi-shield-fill-check" style="font-size:3.6rem;"></i>
                     </div>
-                    <h2 class="fw-bold text-dark mb-2">ANTICORRUPCIÓN</h2>
-                    <p class="text-secondary mb-3">Integridad y Anticorrupción · Cursos y Documentos por Agencia</p>
-                    <div class="mb-3">
-                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill">
+                    <h1 class="fw-bold text-dark mb-2">ANTICORRUPCIÓN</h1>
+                    <p class="text-secondary fs-6 mb-4">Integridad y Anticorrupción · Cursos y Documentos por Agencia</p>
+                    <div class="mb-4">
+                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-4 py-2 rounded-pill fs-6">
                             <?php echo $totAnt; ?> elemento(s) publicado(s)
                         </span>
                     </div>
-                    <span class="btn btn-blue rounded-pill px-5 py-2 fw-bold">
+                    <span class="btn btn-blue rounded-pill px-5 py-3 fw-bold fs-6 w-75">
                         Entrar a Anticorrupción <i class="bi bi-arrow-right ms-1"></i>
                     </span>
                 </div>
