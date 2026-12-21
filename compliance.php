@@ -679,6 +679,21 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             padding: 10px 12px;
             font-size: 0.76rem;
         }
+        /* ANIMACIÓN FLOTANTE SUAVE PARA BOTONES PRINCIPALES */
+        @keyframes flotarSuave {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .card-float {
+            animation: flotarSuave 4s ease-in-out infinite;
+        }
+        .card-float-delay {
+            animation: flotarSuave 4s ease-in-out 2s infinite;
+        }
+        .card-float:hover, .card-float-delay:hover {
+            animation-play-state: paused;
+            transform: translateY(-12px) scale(1.01);
+        }
     </style>
 </head>
 <body>
@@ -744,11 +759,11 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
         </div>
     </div>
 
-    <!-- DOS BOTONES GRANDES: PLD | ANTICORRUPCIÓN -->
-    <div class="row g-4 mb-4">
+    <!-- DOS BOTONES GRANDES FLOTANTES: PLD | ANTICORRUPCIÓN -->
+    <div class="row g-4 mt-2 mb-4 justify-content-center" style="max-width: 1150px; margin: 0 auto;">
         <div class="col-md-6">
             <a href="?rama=PLD" class="text-decoration-none d-block h-100">
-                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card" style="border-top: 6px solid #1d4ed8 !important;">
+                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card card-float" style="border-top: 6px solid #1d4ed8 !important;">
                     <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary bg-opacity-10 text-primary" style="width:92px; height:92px;">
                         <i class="bi bi-bank2" style="font-size:2.8rem;"></i>
                     </div>
@@ -768,7 +783,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 
         <div class="col-md-6">
             <a href="?rama=ANTICORRUPCION" class="text-decoration-none d-block h-100">
-                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card" style="border-top: 6px solid #0284c7 !important;">
+                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-5 shadow-sm h-100 text-center item-card card-float-delay" style="border-top: 6px solid #0284c7 !important;">
                     <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-10 text-primary" style="width:92px; height:92px;">
                         <i class="bi bi-shield-fill-check" style="font-size:2.8rem;"></i>
                     </div>
@@ -786,134 +801,6 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             </a>
         </div>
     </div>
-
-    <?php if (!empty($agenciasConectadas)): ?>
-        <!-- PANEL INFERIOR DIVIDIDO EN DOS: ESTADÍSTICAS DE CURSOS | NOTIFICACIONES Y COMENTARIOS DE AGENCIAS -->
-        <div class="row g-4 mt-1">
-            <!-- COLUMNA IZQUIERDA: ESTADÍSTICAS DE CURSOS -->
-            <div class="col-lg-6">
-                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-4 shadow-sm h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="fw-bold text-primary m-0">
-                            <i class="bi bi-bar-chart-line-fill me-2"></i>Estadísticas de Cursos
-                        </h5>
-                        <a href="?agencia=_avance" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-                            Ver detalle <i class="bi bi-arrow-right ms-1"></i>
-                        </a>
-                    </div>
-
-                    <div class="row g-2 mb-4">
-                        <div class="col-4">
-                            <div class="p-3 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 text-center">
-                                <div class="fs-4 fw-bold text-primary"><?php echo $totalCursosPublicados; ?></div>
-                                <div class="small text-secondary fw-semibold">Cursos Activos</div>
-                            </div>
-                        </div>
-                        <div class="col-4">
-                            <div class="p-3 rounded-3 bg-success bg-opacity-10 border border-success border-opacity-25 text-center">
-                                <div class="fs-4 fw-bold text-success"><?php echo $totalCompletados; ?></div>
-                                <div class="small text-secondary fw-semibold">Completados</div>
-                            </div>
-                        </div>
-                        <div class="col-4">
-                            <div class="p-3 rounded-3 bg-info bg-opacity-10 border border-info border-opacity-25 text-center">
-                                <div class="fs-4 fw-bold text-primary"><?php echo $promedioCalificacion; ?>%</div>
-                                <div class="small text-secondary fw-semibold">Promedio</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <h6 class="fw-bold text-dark small text-uppercase mb-2">Avance por Agencia</h6>
-                    <?php if (empty($avancePorAgencia)): ?>
-                        <div class="p-4 text-center rounded-3 bg-light border border-light-subtle text-secondary small">
-                            <i class="bi bi-mortarboard fs-3 d-block mb-1 text-primary opacity-50"></i>
-                            Aún no hay cursos completados por las agencias.
-                        </div>
-                    <?php else: ?>
-                        <div class="d-flex flex-column gap-2" style="max-height:260px; overflow-y:auto;">
-                            <?php foreach ($avancePorAgencia as $agAv):
-                                $promAg = $agAv['completados'] > 0 ? round($agAv['suma_calif'] / $agAv['completados']) : 0;
-                            ?>
-                            <div class="p-2 px-3 rounded-3 bg-light border border-light-subtle">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="fw-bold text-dark small"><?php echo htmlspecialchars($agAv['nombre']); ?></span>
-                                    <span class="small text-primary fw-bold"><?php echo $agAv['completados']; ?> completado(s) · <?php echo $promAg; ?>%</span>
-                                </div>
-                                <div class="progress" style="height: 7px;">
-                                    <div class="progress-bar bg-primary" style="width: <?php echo min(100, $promAg); ?>%;"></div>
-                                </div>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- COLUMNA DERECHA: NOTIFICACIONES Y COMENTARIOS DE AGENCIAS -->
-            <div class="col-lg-6">
-                <div class="bg-white border border-primary border-opacity-25 rounded-4 p-4 shadow-sm h-100">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="fw-bold text-primary m-0">
-                            <i class="bi bi-bell-fill me-2"></i>Notificaciones y Comentarios de Agencias
-                        </h5>
-                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">
-                            <?php echo count($comentariosAgencias); ?> mensaje(s)
-                        </span>
-                    </div>
-
-                    <?php if (empty($comentariosAgencias) && empty($progresoCursos)): ?>
-                        <div class="p-4 text-center rounded-3 bg-light border border-light-subtle text-secondary small">
-                            <i class="bi bi-chat-square-text fs-3 d-block mb-1 text-primary opacity-50"></i>
-                            Sin notificaciones ni comentarios recientes de las agencias.
-                        </div>
-                    <?php else: ?>
-                        <div class="d-flex flex-column gap-2" style="max-height:360px; overflow-y:auto;">
-                            <?php foreach ($comentariosAgencias as $com):
-                                $esPend = ($com['estado'] ?? 'Pendiente') === 'Pendiente';
-                            ?>
-                            <div class="p-3 rounded-3 border <?php echo $esPend ? 'bg-primary bg-opacity-10 border-primary border-opacity-25' : 'bg-light border-light-subtle'; ?>">
-                                <div class="d-flex justify-content-between align-items-start mb-1">
-                                    <div>
-                                        <span class="badge bg-primary me-1"><?php echo htmlspecialchars($com['agencia_nombre']); ?></span>
-                                        <strong class="small text-dark"><?php echo htmlspecialchars($com['usuario_nombre']); ?></strong>
-                                    </div>
-                                    <span class="small text-secondary"><?php echo htmlspecialchars($com['creado_en']); ?></span>
-                                </div>
-                                <p class="small text-dark mb-2"><?php echo htmlspecialchars($com['mensaje']); ?></p>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="badge <?php echo $esPend ? 'bg-warning text-dark' : 'bg-success'; ?>" style="font-size:0.68rem;">
-                                        <?php echo htmlspecialchars($com['estado'] ?? 'Pendiente'); ?>
-                                    </span>
-                                    <?php if ($esPend): ?>
-                                    <form method="POST" class="m-0">
-                                        <input type="hidden" name="accion" value="marcar_comentario_atendido">
-                                        <input type="hidden" name="comentario_id" value="<?php echo intval($com['id']); ?>">
-                                        <button type="submit" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0" style="font-size:0.72rem;">
-                                            <i class="bi bi-check2 me-1"></i>Marcar atendido
-                                        </button>
-                                    </form>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                            <?php endforeach; ?>
-
-                            <?php foreach (array_slice($progresoCursos, 0, 5) as $prNotif): ?>
-                            <div class="p-2 px-3 rounded-3 bg-light border border-light-subtle d-flex justify-content-between align-items-center">
-                                <div class="small">
-                                    <i class="bi bi-check-circle-fill text-success me-1"></i>
-                                    <strong class="text-dark"><?php echo htmlspecialchars($prNotif['agencia_nombre']); ?>:</strong>
-                                    <?php echo htmlspecialchars($prNotif['usuario_nombre']); ?> completó
-                                    <em><?php echo htmlspecialchars($prNotif['curso_titulo']); ?></em>
-                                </div>
-                                <span class="badge bg-success ms-2"><?php echo intval($prNotif['calificacion']); ?>%</span>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    <?php endif; ?>
 </div>
 
 <?php elseif ($agenciaActiva === '_rama'):
