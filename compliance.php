@@ -1085,86 +1085,9 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
 </div>
 
 <?php else: ?>
-<div class="layout-compliance">
-    <!-- ÁRBOL LATERAL DEL EXPEDIENTE DE LA AGENCIA -->
-    <aside class="sidebar-tree">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-            <div class="tree-root-title m-0">
-                <i class="bi bi-diagram-3-fill"></i> COMPLIANCE
-            </div>
-            <a href="?rama=<?php echo urlencode($ramaActiva); ?>&sub=<?php echo urlencode($subActiva); ?>" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-1" style="font-size:0.72rem;">
-                <i class="bi bi-arrow-left me-1"></i> Agencias
-            </a>
-        </div>
-
-        <?php if (empty($agenciasConectadas)): ?>
-            <div class="alert alert-warning small">
-                No hay agencias conectadas aún. Agrégalas en <a href="agencias.php" class="alert-link">Módulo Agencias</a>.
-            </div>
-        <?php else: ?>
-            <?php
-            // Si estamos dentro del expediente de una agencia, mostramos primero su expediente abierto y debajo las demás
-            foreach ($agenciasConectadas as $agKey => $agData):
-                $esAgActiva = ($agenciaActiva === $agKey);
-                $cPldDoc = $conteosArbol[$agKey]['PLD']['DOCUMENTOS'] ?? 0;
-                $cPldCur = $conteosArbol[$agKey]['PLD']['CURSOS'] ?? 0;
-                $cAntDoc = $conteosArbol[$agKey]['ANTICORRUPCION']['DOCUMENTOS'] ?? 0;
-                $cAntCur = $conteosArbol[$agKey]['ANTICORRUPCION']['CURSOS'] ?? 0;
-            ?>
-            <div class="tree-agency-box">
-                <div class="tree-agency-header <?php echo $esAgActiva ? 'active-ag' : ''; ?>"
-                     onclick="window.location.href='?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS'">
-                    <span>
-                        <i class="bi bi-folder-fill me-1"></i>
-                        AGENCIA: <?php echo htmlspecialchars(mb_strtoupper($agData['nombre'])); ?>
-                    </span>
-                    <span class="badge bg-dark text-info" style="font-size:0.65rem;" title="<?php echo htmlspecialchars($agData['subdominio'] ?? ''); ?>">
-                        <i class="bi bi-link-45deg"></i>
-                    </span>
-                </div>
-
-                <?php if ($esAgActiva || $agenciaActiva === '_avance' || $agenciaActiva === '_conexion'): ?>
-                <!-- PLD -->
-                <div class="tree-branch-group">
-                    <div class="tree-branch-title">
-                        <i class="bi bi-arrow-return-right"></i> PLD
-                    </div>
-                    <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=DOCUMENTOS"
-                       class="tree-leaf-link <?php echo ($esAgActiva && $ramaActiva === 'PLD' && $subActiva === 'DOCUMENTOS') ? 'active' : ''; ?>">
-                        <span><i class="bi bi-file-earmark-text me-1"></i> DOCUMENTOS</span>
-                        <span class="badge bg-secondary"><?php echo $cPldDoc; ?></span>
-                    </a>
-                    <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=PLD&sub=CURSOS"
-                       class="tree-leaf-link <?php echo ($esAgActiva && $ramaActiva === 'PLD' && $subActiva === 'CURSOS') ? 'active' : ''; ?>">
-                        <span><i class="bi bi-mortarboard me-1"></i> CURSOS</span>
-                        <span class="badge bg-secondary"><?php echo $cPldCur; ?></span>
-                    </a>
-                </div>
-
-                <!-- ANTICORRUPCIÓN -->
-                <div class="tree-branch-group">
-                    <div class="tree-branch-title">
-                        <i class="bi bi-arrow-return-right"></i> ANTICORRUPCIÓN
-                    </div>
-                    <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=ANTICORRUPCION&sub=DOCUMENTOS"
-                       class="tree-leaf-link <?php echo ($esAgActiva && $ramaActiva === 'ANTICORRUPCION' && $subActiva === 'DOCUMENTOS') ? 'active' : ''; ?>">
-                        <span><i class="bi bi-file-earmark-text me-1"></i> DOCUMENTOS</span>
-                        <span class="badge bg-secondary"><?php echo $cAntDoc; ?></span>
-                    </a>
-                    <a href="?agencia=<?php echo urlencode($agKey); ?>&rama=ANTICORRUPCION&sub=CURSOS"
-                       class="tree-leaf-link <?php echo ($esAgActiva && $ramaActiva === 'ANTICORRUPCION' && $subActiva === 'CURSOS') ? 'active' : ''; ?>">
-                        <span><i class="bi bi-mortarboard me-1"></i> CURSOS</span>
-                        <span class="badge bg-secondary"><?php echo $cAntCur; ?></span>
-                    </a>
-                </div>
-                <?php endif; ?>
-            </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </aside>
-
-    <!-- ÁREA PRINCIPAL -->
-    <main class="main-content">
+<div class="container-fluid px-4 py-4">
+    <!-- ÁREA PRINCIPAL (SIN ÁRBOL LATERAL) -->
+    <div>
         <?php if ($mensaje): ?>
             <div class="alert alert-success alert-dismissible fade show">
                 <i class="bi bi-check-circle-fill me-2"></i><?php echo $mensaje; ?>
@@ -1232,26 +1155,46 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
             </div>
 
         <?php elseif ($agenciaActiva === '_avance'):
-            $filtroAgBitacora = trim($_GET['filtro_agencia'] ?? '');
-            $cursosFiltrados = array_filter($progresoCursos, function($r) use ($filtroAgBitacora) {
+            $filtroAgBitacora   = trim($_GET['filtro_agencia'] ?? '');
+            $filtroRamaBitacora = strtoupper(trim($_GET['filtro_rama'] ?? 'PLD'));
+            if (!in_array($filtroRamaBitacora, ['PLD', 'ANTICORRUPCION'])) {
+                $filtroRamaBitacora = 'PLD';
+            }
+
+            $ramaPorDocId = [];
+            foreach ($todosItems as $itDoc) {
+                $ramaPorDocId[intval($itDoc['id'])] = strtoupper(trim($itDoc['rama'] ?? 'PLD'));
+            }
+
+            $cursosFiltrados = array_filter($progresoCursos, function($r) use ($filtroAgBitacora, $filtroRamaBitacora, $ramaPorDocId) {
+                $cid = intval($r['curso_id'] ?? 0);
+                $ramaItem = $ramaPorDocId[$cid] ?? 'PLD';
+                if ($ramaItem !== $filtroRamaBitacora) return false;
                 if ($filtroAgBitacora === '') return true;
                 return ($r['agencia_clave'] ?? '') === $filtroAgBitacora;
             });
-            $lecturasFiltradas = array_filter($lecturasDocs, function($r) use ($filtroAgBitacora, $agenciasConectadas) {
+            $lecturasFiltradas = array_filter($lecturasDocs, function($r) use ($filtroAgBitacora, $filtroRamaBitacora, $ramaPorDocId, $agenciasConectadas) {
+                $did = intval($r['documento_id'] ?? 0);
+                $ramaItem = $ramaPorDocId[$did] ?? 'PLD';
+                if ($ramaItem !== $filtroRamaBitacora) return false;
                 if ($filtroAgBitacora === '') return true;
                 if (($r['agencia_clave'] ?? '') === $filtroAgBitacora) return true;
                 $nomAg = $agenciasConectadas[$filtroAgBitacora]['nombre'] ?? '';
                 return $nomAg !== '' && strcasecmp(trim($r['agencia'] ?? ''), trim($nomAg)) === 0;
             });
         ?>
-            <!-- VISTA DE BITÁCORA CENTRAL DE CURSOS Y LECTURA DE DOCUMENTOS -->
+            <!-- VISTA DE BITÁCORA CENTRAL DE CURSOS Y LECTURA DE DOCUMENTOS (SEPARADA POR PLD / ANTICORRUPCIÓN) -->
             <div class="hero-box">
                 <div>
-                    <h4 class="fw-bold text-primary mb-1"><i class="bi bi-journal-check me-2"></i>Bitácora Central de Compliance por Agencia</h4>
+                    <h4 class="fw-bold text-primary mb-1"><i class="bi bi-journal-check me-2"></i>Bitácora Central de <?php echo $filtroRamaBitacora === 'ANTICORRUPCION' ? 'Anticorrupción' : 'PLD'; ?></h4>
                     <p class="text-secondary mb-0 small">Control de quién realizó cada curso, tiempo empleado y lectura completa de documentos en cada portal de agencia.</p>
                 </div>
-                <form method="GET" class="d-flex align-items-center gap-2 m-0">
+                <form method="GET" class="d-flex flex-wrap align-items-center gap-2 m-0">
                     <input type="hidden" name="agencia" value="_avance">
+                    <select name="filtro_rama" class="form-select form-select-sm fw-bold text-primary" style="min-width:170px;" onchange="this.form.submit()">
+                        <option value="PLD" <?php echo $filtroRamaBitacora === 'PLD' ? 'selected' : ''; ?>>Área: PLD</option>
+                        <option value="ANTICORRUPCION" <?php echo $filtroRamaBitacora === 'ANTICORRUPCION' ? 'selected' : ''; ?>>Área: ANTICORRUPCIÓN</option>
+                    </select>
                     <select name="filtro_agencia" class="form-select form-select-sm" style="min-width:220px;" onchange="this.form.submit()">
                         <option value="">Todas las agencias</option>
                         <?php foreach ($agenciasConectadas as $agK => $agV): ?>
@@ -1363,7 +1306,10 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                     </div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="?agencia=_avance&filtro_agencia=<?php echo urlencode($agenciaActiva); ?>" class="btn btn-outline-primary rounded-pill px-3">
+                    <a href="?rama=<?php echo urlencode($ramaActiva); ?>&sub=<?php echo urlencode($subActiva); ?>" class="btn btn-outline-secondary rounded-pill px-3">
+                        <i class="bi bi-arrow-left me-1"></i> Agencias
+                    </a>
+                    <a href="?agencia=_avance&filtro_agencia=<?php echo urlencode($agenciaActiva); ?>&filtro_rama=<?php echo urlencode($ramaActiva); ?>" class="btn btn-outline-primary rounded-pill px-3">
                         <i class="bi bi-journal-check me-1"></i> Bitácora de esta Agencia
                     </a>
                     <?php if ($puedeCrear): ?>
@@ -1448,7 +1394,7 @@ $agenciaActualInfo = $agenciasConectadas[$agenciaActiva] ?? null;
                 </div>
             <?php endif; ?>
         <?php endif; ?>
-    </main>
+    </div>
 </div>
 <?php endif; ?>
 
