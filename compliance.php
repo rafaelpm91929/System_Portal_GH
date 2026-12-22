@@ -807,10 +807,21 @@ function abrirCurso(item, streamUrl) {
         });
     }
 
+    const btnComp = document.getElementById('btnCompletarCurso');
     if (preguntasActuales.length > 0) {
         quizBox.classList.remove('d-none');
+        if (btnComp) {
+            btnComp.disabled = false;
+            btnComp.className = 'btn btn-blue';
+            btnComp.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Enviar evaluación y completar';
+        }
     } else {
         quizBox.classList.add('d-none');
+        if (btnComp) {
+            btnComp.disabled = false;
+            btnComp.className = 'btn btn-success fw-bold';
+            btnComp.innerHTML = '<i class="bi bi-check2-all me-1"></i> Marcar como completado';
+        }
     }
 
     new bootstrap.Modal(document.getElementById('modalRealizarCurso')).show();
